@@ -29,7 +29,10 @@ enum BibleAudioStatus { ok, needsLogin, supportersOnly, missing, error }
 class BibleAudioResult {
   final BibleAudioStatus status;
   final String? url;
-  const BibleAudioResult(this.status, [this.url]);
+
+  /// Začiatky veršov v nahrávke: (verš, sekundy) — prázdne pri starších.
+  final List<(int, double)> verses;
+  const BibleAudioResult(this.status, [this.url, this.verses = const []]);
 }
 
 /// Jediný zdroj dát SK Biblie v appke (11.3).
@@ -361,10 +364,16 @@ class BibleRepository extends ChangeNotifier {
           .timeout(const Duration(seconds: 12));
       switch (res.statusCode) {
         case 200:
-          final url = (jsonDecode(res.body) as Map)['url'] as String?;
+          final j = jsonDecode(res.body) as Map;
+          final url = j['url'] as String?;
+          final verses = [
+            for (final v in (j['verses'] as List? ?? const []))
+              if (v is List && v.length >= 2)
+                ((v[0] as num).toInt(), (v[1] as num).toDouble()),
+          ];
           return url == null
               ? const BibleAudioResult(BibleAudioStatus.missing)
-              : BibleAudioResult(BibleAudioStatus.ok, url);
+              : BibleAudioResult(BibleAudioStatus.ok, url, verses);
         case 401:
           return const BibleAudioResult(BibleAudioStatus.needsLogin);
         case 403:

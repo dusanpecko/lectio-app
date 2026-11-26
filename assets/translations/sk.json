@@ -2101,6 +2101,7 @@
     "load_error": "Text sa nepodarilo načítať. Skontrolujte pripojenie na internet.",
     "meta_error": "Biblia sa pri prvom otvorení potrebuje pripojiť na internet.",
     "retry": "Skúsiť znova",
+    "listen_from": "Vypočuť",
     "audio_listen": "Vypočuť kapitolu",
     "audio_gift_title": "Počúvanie Písma – darček pre podporovateľov",
     "audio_gift_text": "Audio Biblia je vianočným darčekom pre všetkých, ktorí podporujú lectio.one. Text Písma zostáva pre každého zadarmo. Ďakujeme, že nám pomáhate prinášať Božie slovo ďalej.",

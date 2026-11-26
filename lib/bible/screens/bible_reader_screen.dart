@@ -68,6 +68,11 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
   bool _autoContinue = false;
   StreamSubscription<ProcessingState>? _stateSub;
 
+  /// Časy veršov podľa id audia + práve čítaný verš (zvýraznenie).
+  final Map<String, List<(int, double)>> _verseTimes = {};
+  int? _playingVerse;
+  StreamSubscription<Duration>? _posSub;
+
   (String, int) get _current =>
       _pages.isEmpty ? (widget.book, widget.chapter) : _pages[_index];
 
@@ -92,6 +97,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     _settings.load();
     BibleBookmarks.instance.load();
     _stateSub = _bus.processingStateStream.listen(_onAudioState);
+    _posSub = _bus.positionStream.listen(_onPosition);
     _setup(widget.book, widget.chapter);
     // Z lectio sa dá prísť skôr než cez úvod Biblie → aj tu spustiť
     // stiahnutie predvoleného prekladu.
@@ -126,6 +132,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     _settings.removeListener(_onRepo);
     _bus.removeListener(_onRepo);
     _stateSub?.cancel();
+    _posSub?.cancel();
     _controller?.dispose();
     super.dispose();
   }
@@ -180,15 +187,50 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     return _bus.isCurrent(bibleAudioId(_t, b, c));
   }
 
+  /// Čítaný verš podľa pozície prehrávania (len pre zobrazenú kapitolu).
+  void _onPosition(Duration pos) {
+    if (!mounted || _pages.isEmpty) return;
+    final (b, c) = _current;
+    final id = bibleAudioId(_t, b, c);
+    int? verse;
+    final times = _bus.isCurrent(id) ? _verseTimes[id] : null;
+    if (times != null) {
+      final s = pos.inMilliseconds / 1000 + 0.05;
+      for (final (n, t) in times) {
+        if (t > s) break;
+        verse = n;
+      }
+    }
+    if (verse != _playingVerse) setState(() => _playingVerse = verse);
+  }
+
+  double? _timeOf(String id, int verse) {
+    final times = _verseTimes[id];
+    if (times == null) return null;
+    for (final (n, t) in times) {
+      if (n >= verse) return t;
+    }
+    return null;
+  }
+
   Future<void> _playChapter(
     String book,
     int chapter, {
     bool toggle = true,
+    int? fromVerse,
   }) async {
     final id = bibleAudioId(_t, book, chapter);
-    if (toggle && _bus.isCurrent(id)) {
-      await _bus.toggle(id: id, url: 'cached');
-      return;
+    if (_bus.isCurrent(id)) {
+      final t = fromVerse != null ? _timeOf(id, fromVerse) : null;
+      if (t != null) {
+        await _bus.seek(Duration(milliseconds: (t * 1000).round()));
+        if (!_bus.isPlaying) await _bus.toggle(id: id, url: 'cached');
+        return;
+      }
+      if (toggle && fromVerse == null) {
+        await _bus.toggle(id: id, url: 'cached');
+        return;
+      }
     }
     setState(() => _audioLoading = true);
     final res = await _repo.audioUrl(_t, book, chapter);
@@ -197,6 +239,23 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     switch (res.status) {
       case BibleAudioStatus.ok:
         _autoContinue = true;
+        if (res.verses.isNotEmpty) _verseTimes[id] = res.verses;
+        final start = fromVerse != null ? _timeOf(id, fromVerse) : null;
+        if (start != null) {
+          // Posun na verš, keď je nové médium načítané (play() sa dokončí
+          // až pri pauze, preto cez stav prehrávača).
+          StreamSubscription<ProcessingState>? sub;
+          sub = _bus.processingStateStream.listen((st) {
+            if (st == ProcessingState.ready && _bus.isCurrent(id)) {
+              sub?.cancel();
+              _bus.seek(Duration(milliseconds: (start * 1000).round()));
+            }
+          });
+          Future<void>.delayed(
+            const Duration(seconds: 15),
+            () => sub?.cancel(),
+          );
+        }
         await _bus.play(
           id: id,
           url: res.url!,
@@ -384,6 +443,13 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
       _snack(tr('bible_module.bookmark_added'));
     }
     setState(_selection.clear);
+  }
+
+  void _listenFromSelection() {
+    final (b, c) = _current;
+    final from = _selection.reduce((a, b) => a < b ? a : b);
+    setState(_selection.clear);
+    _playChapter(b, c, fromVerse: from);
   }
 
   void _pray() {
@@ -604,6 +670,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                     fontSize: _settings.fontSize,
                     highlight: isHl ? _highlight : const {},
                     selection: i == _index ? _selection : const {},
+                    playingVerse: i == _index ? _playingVerse : null,
                     compare: _compare,
                     onVerseTap: (v) {
                       HapticFeedback.selectionClick();
@@ -635,6 +702,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                 onImage: _shareImage,
                 onBookmark: _bookmark,
                 onPray: _pray,
+                onListen: _hasAudio ? _listenFromSelection : null,
                 onClose: () => setState(_selection.clear),
               )
             : (_bus.currentId?.startsWith('bible:') ?? false)
@@ -666,6 +734,9 @@ class _ChapterPage extends StatefulWidget {
   final ValueChanged<int> onVerseTap;
   final VoidCallback onOpenLectio;
 
+  /// Práve čítaný verš (audio) — zvýraznenie a posun textu za hlasom.
+  final int? playingVerse;
+
   const _ChapterPage({
     super.key,
     required this.translation,
@@ -679,6 +750,7 @@ class _ChapterPage extends StatefulWidget {
     required this.compare,
     required this.onVerseTap,
     required this.onOpenLectio,
+    this.playingVerse,
   });
 
   @override
@@ -690,7 +762,34 @@ class _ChapterPageState extends State<_ChapterPage> {
   BibleChapter? _chapter;
   Map<String, BibleChapter> _others = const {};
   bool _failed = false;
-  final _firstHighlightKey = GlobalKey();
+  final Map<int, GlobalKey> _verseKeys = {};
+  GlobalKey _keyFor(int verse) => _verseKeys[verse] ??= GlobalKey();
+
+  @override
+  void didUpdateWidget(covariant _ChapterPage old) {
+    super.didUpdateWidget(old);
+    final v = widget.playingVerse;
+    if (v != null && v != old.playingVerse) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _followVerse(v));
+    }
+  }
+
+  /// Posunie text, len ak je čítaný verš mimo obrazovky (nech človek môže
+  /// listovať sám).
+  void _followVerse(int verse) {
+    final ctx = _verseKeys[verse]?.currentContext;
+    final box = ctx?.findRenderObject() as RenderBox?;
+    if (ctx == null || box == null || !box.attached) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final h = MediaQuery.of(context).size.height;
+    if (top > 120 && top + box.size.height < h - 180) return;
+    Scrollable.ensureVisible(
+      ctx,
+      alignment: 0.25,
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeInOut,
+    );
+  }
 
   @override
   void initState() {
@@ -722,7 +821,8 @@ class _ChapterPageState extends State<_ChapterPage> {
     setState(() => _failed = _chapter == null);
     if (widget.highlight.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final ctx = _firstHighlightKey.currentContext;
+        final first = widget.highlight.reduce((a, b) => a < b ? a : b);
+        final ctx = _verseKeys[first]?.currentContext;
         if (ctx != null) {
           Scrollable.ensureVisible(
             ctx,
@@ -789,7 +889,6 @@ class _ChapterPageState extends State<_ChapterPage> {
       (headingsBefore[h.beforeVerse] ??= []).add(h.title);
     }
     final bm = BibleBookmarks.instance;
-    var firstHlSeen = false;
 
     final children = <Widget>[
       Text(
@@ -876,8 +975,7 @@ class _ChapterPageState extends State<_ChapterPage> {
       }
       final selected = widget.selection.contains(v.number);
       final highlighted = widget.highlight.contains(v.number);
-      final isFirstHl = highlighted && !firstHlSeen;
-      if (highlighted) firstHlSeen = true;
+      final playing = widget.playingVerse == v.number;
       final bookmarked = bm.isBookmarked(
         widget.translation,
         widget.book,
@@ -894,7 +992,7 @@ class _ChapterPageState extends State<_ChapterPage> {
 
       children.add(
         GestureDetector(
-          key: isFirstHl ? _firstHighlightKey : null,
+          key: _keyFor(v.number),
           behavior: HitTestBehavior.opaque,
           onTap: () => widget.onVerseTap(v.number),
           child: AnimatedContainer(
@@ -904,6 +1002,8 @@ class _ChapterPageState extends State<_ChapterPage> {
             decoration: BoxDecoration(
               color: selected
                   ? p.selection
+                  : playing
+                  ? p.accent.withValues(alpha: 0.14)
                   : highlighted
                   ? p.highlight
                   : Colors.transparent,
@@ -995,6 +1095,9 @@ class _SelectionBar extends StatelessWidget {
   final String reference;
   final VoidCallback onCopy, onShare, onImage, onBookmark, onPray, onClose;
 
+  /// „Vypočuť od tohto verša“ — len ak má kapitola audio.
+  final VoidCallback? onListen;
+
   const _SelectionBar({
     required this.palette,
     required this.reference,
@@ -1004,6 +1107,7 @@ class _SelectionBar extends StatelessWidget {
     required this.onBookmark,
     required this.onPray,
     required this.onClose,
+    this.onListen,
   });
 
   @override
@@ -1085,6 +1189,12 @@ class _SelectionBar extends StatelessWidget {
                     tr('bible_module.pray'),
                     onPray,
                   ),
+                  if (onListen != null)
+                    action(
+                      Icons.headphones_rounded,
+                      tr('bible_module.listen_from'),
+                      onListen!,
+                    ),
                 ],
               ),
             ],

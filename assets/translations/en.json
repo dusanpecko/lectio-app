@@ -2100,6 +2100,7 @@
     "load_error": "Could not load the text. Check your connection.",
     "meta_error": "The Bible needs an internet connection the first time.",
     "retry": "Try again",
+    "listen_from": "Listen",
     "audio_listen": "Listen to the chapter",
     "audio_gift_title": "Listening to Scripture – a gift for supporters",
     "audio_gift_text": "The audio Bible is a Christmas gift for everyone who supports lectio.one. The text stays free for all.",
