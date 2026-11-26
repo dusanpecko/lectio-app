@@ -712,6 +712,12 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                   final id = _bus.currentId!;
                   _bus.toggle(id: id, url: 'cached');
                 },
+                // Zastaví audio a zavrie lištu (bus.stop zruší aktuálne médium).
+                onClose: () {
+                  _autoContinue = false;
+                  _bus.stop();
+                  setState(() => _playingVerse = null);
+                },
               )
             : null,
       ),
@@ -1208,7 +1214,12 @@ class _SelectionBar extends StatelessWidget {
 class _AudioBar extends StatelessWidget {
   final BiblePalette palette;
   final VoidCallback onToggle;
-  const _AudioBar({required this.palette, required this.onToggle});
+  final VoidCallback onClose;
+  const _AudioBar({
+    required this.palette,
+    required this.onToggle,
+    required this.onClose,
+  });
 
   String _fmt(Duration d) =>
       '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
@@ -1306,6 +1317,11 @@ class _AudioBar extends StatelessWidget {
                         onPressed: onToggle,
                       );
                     },
+                  ),
+                  IconButton(
+                    tooltip: tr('bible_module.audio_close'),
+                    icon: Icon(Icons.close_rounded, color: p.muted),
+                    onPressed: onClose,
                   ),
                 ],
               );
