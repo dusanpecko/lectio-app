@@ -183,6 +183,7 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
           label: tr('bible_module.continue'),
           title: '${lastBook.name} ${bibleChapterLabel(last.chapter)}',
           onTap: () => _open(last.book, last.chapter),
+          onDismiss: _repo.clearLastPlace,
         ),
       );
     }
@@ -287,12 +288,16 @@ class _ShortcutCard extends StatelessWidget {
   final bool gold;
   final VoidCallback onTap;
 
+  /// Voliteľné „X“ — skryje kartu.
+  final VoidCallback? onDismiss;
+
   const _ShortcutCard({
     required this.icon,
     required this.label,
     required this.title,
     required this.onTap,
     this.gold = false,
+    this.onDismiss,
   });
 
   @override
@@ -343,10 +348,22 @@ class _ShortcutCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: HomeV2.textMuted(context),
-                ),
+                if (onDismiss != null)
+                  IconButton(
+                    tooltip: tr('bible_module.dismiss'),
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: HomeV2.textMuted(context),
+                    ),
+                    onPressed: onDismiss,
+                  )
+                else
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: HomeV2.textMuted(context),
+                  ),
               ],
             ),
           ),

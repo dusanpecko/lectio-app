@@ -167,6 +167,14 @@ class BibleRepository extends ChangeNotifier {
 
   void touch() => notifyListeners();
 
+  /// Skryje „Pokračovať v čítaní“ (pri ďalšom čítaní sa pozícia uloží znova).
+  Future<void> clearLastPlace() async {
+    _last = null;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kLast);
+  }
+
   Future<void> saveLastPlace(BiblePlace place) async {
     _last = place;
     final prefs = await SharedPreferences.getInstance();
