@@ -50,7 +50,7 @@ Verzia **11.2.4** sa zamerala na frekvenciu používania: povolenie notifikáci�
 - [ ] **Otestovať na iPhone aj Pixeli:** (a) záložka Biblia v spodnom menu (len SK), Poznámky sú v „Viac“; EN/ES/FR majú menu ako doteraz; (b) dlaždica v slide na home; (c) prvé otvorenie stiahne SSV (~1,6 MB), potom čítanie aj hľadanie v lietadlovom režime; (d) listovanie naprieč knihami, zapamätaná pozícia, Prológ Sir; (e) veľkosť písma, režimy svetlý/sépia/nočný/podľa appky; (f) prepínač prekladov + porovnanie, SEB/BOT stiahnuť/odstrániť; (g) verš: kopírovať, zdieľať, obrázok (4:5), záložka, „Modliť sa“; (h) lectio → „Otvoriť v Biblii“ (správny preklad, zvýraznený úryvok); kapitola dnešného lectio → banner „K tomuto úryvku je dnešné lectio“; (i) audio: neprihlásený / bez predplatného → darčekový panel, predplatiteľ → hrá, po dohraní pokračuje ďalšou kapitolou; nehrá súčasne s lectio audiom.
 - [x] **Synchronizácia záložiek cez účet** — tabuľka `bible_bookmarks` s RLS je v DB (26. 11.).
 - [x] **Text „Modliť sa s týmto textom“** — 7 krokov (stíšenie, Príď, Duchu Svätý, lectio, meditatio, oratio, contemplatio, actio), citáty zo SSV; schválené 26. 11.
-- [ ] **Audio fronta** — v admine Biblia → Audio zaradiť NZ (SSV), vybrať hlas a model; prvý test na krátkej knihe (Júd).
+- [ ] **Audio fronta** — hlas Jon `MFZUKuGQUsGJPQjTS4wC` + `eleven_v4`, s časovými značkami veršov (Júd hotový a overený 26. 11.). Ďalej: 2Jn pregenerovať Jonom (je s Petrom), potom NZ. V appke otestovať zvýraznenie čítaného verša a „Vypočuť“ od verša.
 - [ ] **Čo je nové** pri 11.3 (SK: Biblia; ostatné jazyky: opravy) + verzia v `pubspec.yaml`.
 
 
