@@ -42,10 +42,31 @@ class MediaPlayerBus extends ChangeNotifier {
       if (state == ProcessingState.completed) {
         _creditListening(force: true);
         _endSession();
+        _resetAfterCompleted();
       }
     });
   }
   static final MediaPlayerBus instance = MediaPlayerBus._();
+
+  /// Po dohraní vráti prehrávač na začiatok a do pauzy (11.2.7, Dušan 17. 11.:
+  /// „keď skončí, nevráti na začiatok a potom neviem pustiť krok“).
+  /// just_audio necháva po dohraní `playing=true` — ďalší `toggle` iného kroku
+  /// to bral ako „hrá“ a namiesto spustenia pauzol. Pauza ide hneď (pred
+  /// prípadným automatickým pustením ďalšej kapitoly v inom listeneri),
+  /// seek len ak sa médium medzitým nezmenilo.
+  Future<void> _resetAfterCompleted() async {
+    final id = _currentId;
+    try {
+      await _player.pause();
+      if (_currentId == id &&
+          _player.processingState == ProcessingState.completed) {
+        await _player.seek(Duration.zero, index: 0);
+      }
+    } catch (e) {
+      appLogger.w('MediaPlayerBus: reset po dohraní zlyhal: $e');
+    }
+    notifyListeners();
+  }
 
   AudioPlayer get _player => LectioAudioPlayer().player;
 
@@ -129,7 +150,11 @@ class MediaPlayerBus extends ChangeNotifier {
   }) async {
     if (url.isEmpty) return;
     try {
-      if (_currentId != id) {
+      // Iné médium (napr. krok po dohratom celom lectiu) = vždy spustiť.
+      // Predtým rozhodoval len `playing`, ktoré po dohraní ostáva true →
+      // nový krok sa namiesto spustenia pauzol.
+      final switched = _currentId != id;
+      if (switched) {
         await _setSource(
           id: id,
           url: url,
@@ -140,7 +165,8 @@ class MediaPlayerBus extends ChangeNotifier {
           language: language,
         );
       }
-      if (_player.playing &&
+      if (!switched &&
+          _player.playing &&
           _player.processingState != ProcessingState.completed) {
         await _player.pause();
       } else {
