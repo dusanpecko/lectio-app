@@ -2112,17 +2112,19 @@
     "pray_title": "Modliť sa s týmto textom",
     "pray_steps": {
       "s1_title": "Stíšte sa",
-      "s1_text": "Urobte si chvíľu ticha. Uvedomte si, že Boh je prítomný a chce k vám prehovoriť.",
-      "s2_title": "Lectio – čítajte",
-      "s2_text": "Prečítajte text pomaly, pokojne aj dvakrát. Ktoré slovo alebo veta vás oslovili?",
-      "s3_title": "Meditatio – premýšľajte",
-      "s3_text": "Čo vám Pán týmto slovom hovorí dnes, vo vašej situácii?",
-      "s4_title": "Oratio – odpovedzte",
-      "s4_text": "Odpovedzte Bohu vlastnými slovami: poďakovaním, prosbou, ľútosťou alebo chválou.",
-      "s5_title": "Contemplatio – zotrvajte",
-      "s5_text": "Zostaňte chvíľu v tichu pri jednom slove. Nemusíte nič robiť, len byť s Ním.",
-      "s6_title": "Actio – žite",
-      "s6_text": "Čo z tohto slova môžete dnes urobiť?"
+      "s1_text": "Spomaľte a urobte si chvíľu ticha. Ste v Božej prítomnosti a On chce k vám prehovoriť. Môžete povedať so Samuelom: „Hovor, tvoj sluha počúva!“ (1 Sam 3, 10)",
+      "s2_title": "Vzývajte Ducha Svätého",
+      "s2_text": "Písmo vzniklo z vnuknutia Ducha Svätého a On nám ho pomáha aj porozumieť. Pomodlite sa:\n„Príď, Duchu Svätý, naplň srdcia svojich veriacich a zapáľ v nich oheň svojej lásky.“",
+      "s3_title": "Lectio – čítajte",
+      "s3_text": "Prečítajte úryvok pomaly, pokojne aj polohlasne. Potom ešte raz. Nehľadajte myšlienku – nechajte prísť slovo, ktoré sa vás dotkne, a zastavte sa pri ňom.",
+      "s4_title": "Meditatio – rozjímajte",
+      "s4_text": "Opakujte si to slovo v srdci, ako Mária, ktorá „zachovávala všetky tieto slová vo svojom srdci a premýšľala o nich“ (Lk 2, 19). Čo vám ním Pán hovorí dnes, práve do vášho života?",
+      "s5_title": "Oratio – odpovedzte",
+      "s5_text": "Povedzte Bohu, čo sa vo vás pohlo: vďaku, prosbu, ľútosť alebo chválu. Vlastnými slovami, jednoducho, ako priateľovi.",
+      "s6_title": "Contemplatio – spočiňte",
+      "s6_text": "Prestaňte hovoriť a len buďte pri Ňom. Ak sa myšlienky rozbehnú, vráťte sa pokojne k jednému slovu z textu.",
+      "s7_title": "Actio – žite",
+      "s7_text": "Vezmite si slovo do dňa. Čo jedno konkrétne môžete dnes urobiť, aby sa naplnilo? S Máriou: „Nech sa mi stane podľa tvojho slova.“ (Lk 1, 38)"
     }
   }
 }

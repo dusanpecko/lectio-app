@@ -75,7 +75,7 @@ Future<void> showBiblePraySheet(
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          for (var i = 1; i <= 6; i++)
+          for (var i = 1; i <= 7; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.lg),
               child: Row(

@@ -2112,16 +2112,18 @@
     "pray_steps": {
       "s1_title": "Be still",
       "s1_text": "Take a moment of silence. God is present and wants to speak to you.",
-      "s2_title": "Lectio – read",
-      "s2_text": "Read the text slowly, even twice. Which word or sentence touched you?",
-      "s3_title": "Meditatio – reflect",
-      "s3_text": "What is the Lord saying to you through this word today?",
-      "s4_title": "Oratio – respond",
-      "s4_text": "Answer God in your own words: thanks, petition, sorrow or praise.",
-      "s5_title": "Contemplatio – rest",
-      "s5_text": "Stay in silence with one word. You need not do anything, just be with Him.",
-      "s6_title": "Actio – live",
-      "s6_text": "What can you do today with this word?"
+      "s2_title": "Call on the Holy Spirit",
+      "s2_text": "Scripture was inspired by the Holy Spirit, and He helps us understand it. Pray:\n“Come, Holy Spirit, fill the hearts of your faithful and kindle in them the fire of your love.”",
+      "s3_title": "Lectio – read",
+      "s3_text": "Read the text slowly, even twice. Which word or sentence touched you?",
+      "s4_title": "Meditatio – reflect",
+      "s4_text": "What is the Lord saying to you through this word today?",
+      "s5_title": "Oratio – respond",
+      "s5_text": "Answer God in your own words: thanks, petition, sorrow or praise.",
+      "s6_title": "Contemplatio – rest",
+      "s6_text": "Stay in silence with one word. You need not do anything, just be with Him.",
+      "s7_title": "Actio – live",
+      "s7_text": "What can you do today with this word?"
     }
   }
 }
