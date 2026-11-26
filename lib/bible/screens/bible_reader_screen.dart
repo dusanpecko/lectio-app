@@ -1,0 +1,1208 @@
+import 'dart:async';
+
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../screens/auth_screen.dart';
+import '../../screens/donation_screen.dart';
+import '../../screens/lectio_screen.dart';
+import '../../services/media_player_bus.dart';
+import '../../shared/app_spacing.dart';
+import '../../widgets/home_v2/home_v2_tokens.dart';
+import '../bible_bookmarks.dart';
+import '../bible_models.dart';
+import '../bible_reader_settings.dart';
+import '../bible_repository.dart';
+import '../bible_text.dart';
+import '../widgets/bible_book_picker.dart';
+import '../widgets/bible_pray_sheet.dart';
+import '../widgets/bible_translation_sheet.dart';
+import '../widgets/bible_verse_image.dart';
+
+String bibleAudioId(String t, String book, int chapter) =>
+    'bible:$t:$book:$chapter';
+
+/// Čítačka Biblie — listovanie po kapitolách naprieč celým Písmom.
+class BibleReaderScreen extends StatefulWidget {
+  final String book;
+  final int chapter;
+
+  /// Verše na zvýraznenie (úryvok z lectio) v úvodnej kapitole.
+  final Set<int> highlight;
+
+  /// Preklad, v ktorom sa má otvoriť (napr. podľa nastavenia lectio).
+  final String? translation;
+
+  const BibleReaderScreen({
+    super.key,
+    required this.book,
+    required this.chapter,
+    this.highlight = const {},
+    this.translation,
+  });
+
+  @override
+  State<BibleReaderScreen> createState() => _BibleReaderScreenState();
+}
+
+class _BibleReaderScreenState extends State<BibleReaderScreen> {
+  final _repo = BibleRepository.instance;
+  final _settings = BibleReaderSettings.instance;
+  final _bus = MediaPlayerBus.instance;
+
+  late String _t;
+  List<(String, int)> _pages = const [];
+  PageController? _controller;
+  int _index = 0;
+  final Set<int> _selection = {};
+  bool _compare = false;
+  late (String, int) _highlightPlace;
+  Set<int> _highlight = const {};
+  bool _audioLoading = false;
+
+  /// Po dohraní kapitoly pokračuj ďalšou (len ak audio spustili tu).
+  bool _autoContinue = false;
+  StreamSubscription<ProcessingState>? _stateSub;
+
+  (String, int) get _current =>
+      _pages.isEmpty ? (widget.book, widget.chapter) : _pages[_index];
+
+  @override
+  void initState() {
+    super.initState();
+    _highlightPlace = (widget.book, widget.chapter);
+    _highlight = widget.highlight;
+    // Otvorenie v konkrétnom preklade (záložka, lectio) ho nastaví ako
+    // aktuálny — inak by ho zmena v repozitári hneď prepla späť.
+    final wanted = widget.translation;
+    if (wanted != null &&
+        wanted != _repo.translation &&
+        (_repo.meta == null || _repo.meta!.translation(wanted) != null)) {
+      _repo.setTranslation(wanted, notify: false);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _repo.touch());
+    }
+    _t = wanted ?? _repo.translation;
+    _repo.addListener(_onRepo);
+    _settings.addListener(_onRepo);
+    _bus.addListener(_onRepo);
+    _settings.load();
+    BibleBookmarks.instance.load();
+    _stateSub = _bus.processingStateStream.listen(_onAudioState);
+    _setup(widget.book, widget.chapter);
+    // Z lectio sa dá prísť skôr než cez úvod Biblie → aj tu spustiť
+    // stiahnutie predvoleného prekladu.
+    _repo.ensureDefaultDownloaded().then((_) {
+      if (mounted && _pages.isEmpty) _setup(widget.book, widget.chapter);
+    });
+  }
+
+  void _setup(String book, int chapter) {
+    final pages = _repo.flatChapters(_t);
+    if (pages.isEmpty) return;
+    var i = pages.indexOf((book, chapter));
+    if (i < 0) {
+      // Kapitola v tomto preklade nie je (iné číslovanie) → začiatok knihy.
+      i = pages.indexWhere((p) => p.$1 == book);
+      if (i < 0) i = 0;
+    }
+    final old = _controller;
+    setState(() {
+      _pages = pages;
+      _index = i;
+      _controller = PageController(initialPage: i);
+      _selection.clear();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
+    _repo.saveLastPlace(BiblePlace(_t, pages[i].$1, pages[i].$2));
+  }
+
+  @override
+  void dispose() {
+    _repo.removeListener(_onRepo);
+    _settings.removeListener(_onRepo);
+    _bus.removeListener(_onRepo);
+    _stateSub?.cancel();
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  void _onRepo() {
+    if (!mounted) return;
+    // Zmena prekladu v paneli → prestav strany na rovnaké miesto.
+    if (_repo.translation != _t) {
+      final (b, c) = _current;
+      _t = _repo.translation;
+      _setup(b, c);
+      return;
+    }
+    if (_pages.isEmpty && _repo.meta != null) {
+      _setup(widget.book, widget.chapter);
+      return;
+    }
+    setState(() {});
+  }
+
+  void _onPage(int i) {
+    setState(() {
+      _index = i;
+      _selection.clear();
+    });
+    final (b, c) = _pages[i];
+    _repo.saveLastPlace(BiblePlace(_t, b, c));
+  }
+
+  void _jump(String book, int chapter) {
+    final i = _pages.indexOf((book, chapter));
+    if (i < 0) return;
+    _controller?.jumpToPage(i);
+  }
+
+  BibleBook? _book(String code) => _repo.meta?.book(code);
+
+  String _title() {
+    final (b, c) = _current;
+    return '${_book(b)?.name ?? b} ${bibleChapterLabel(c)}';
+  }
+
+  // ── Audio ────────────────────────────────────────────────────────────────
+
+  bool get _hasAudio {
+    final (b, c) = _current;
+    return _repo.meta?.translation(_t)?.hasAudio(b, c) ?? false;
+  }
+
+  bool get _isCurrentAudio {
+    final (b, c) = _current;
+    return _bus.isCurrent(bibleAudioId(_t, b, c));
+  }
+
+  Future<void> _playChapter(
+    String book,
+    int chapter, {
+    bool toggle = true,
+  }) async {
+    final id = bibleAudioId(_t, book, chapter);
+    if (toggle && _bus.isCurrent(id)) {
+      await _bus.toggle(id: id, url: 'cached');
+      return;
+    }
+    setState(() => _audioLoading = true);
+    final res = await _repo.audioUrl(_t, book, chapter);
+    if (!mounted) return;
+    setState(() => _audioLoading = false);
+    switch (res.status) {
+      case BibleAudioStatus.ok:
+        _autoContinue = true;
+        await _bus.play(
+          id: id,
+          url: res.url!,
+          title: '${_book(book)?.name ?? book} ${bibleChapterLabel(chapter)}',
+          contentType: 'bible',
+          contentId: '$_t/$book/$chapter',
+          language: 'sk',
+        );
+      case BibleAudioStatus.needsLogin:
+      case BibleAudioStatus.supportersOnly:
+        _showAudioGift(res.status == BibleAudioStatus.needsLogin);
+      case BibleAudioStatus.missing:
+        _snack(tr('bible_module.audio_missing'));
+      case BibleAudioStatus.error:
+        _snack(tr('bible_module.audio_error'));
+    }
+  }
+
+  /// Dohraná kapitola → ďalšia kapitola s audiom (a posun stránky).
+  void _onAudioState(ProcessingState s) {
+    if (s != ProcessingState.completed || !_autoContinue || !mounted) return;
+    final id = _bus.currentId;
+    if (id == null || !id.startsWith('bible:$_t:')) return;
+    final parts = id.split(':');
+    final i = _pages.indexOf((parts[2], int.tryParse(parts[3]) ?? -1));
+    if (i < 0 || i + 1 >= _pages.length) return;
+    final (nb, nc) = _pages[i + 1];
+    if (!(_repo.meta?.translation(_t)?.hasAudio(nb, nc) ?? false)) {
+      _autoContinue = false;
+      return;
+    }
+    if (_index == i) {
+      _controller?.animateToPage(
+        i + 1,
+        duration: HomeV2.anim,
+        curve: HomeV2.curve,
+      );
+    }
+    _playChapter(nb, nc, toggle: false);
+  }
+
+  void _showAudioGift(bool needsLogin) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: HomeV2.card(context),
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.bottomSheet),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.card_giftcard_rounded,
+                size: 40,
+                color: HomeV2.gold,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                tr('bible_module.audio_gift_title'),
+                textAlign: TextAlign.center,
+                style: HomeV2.serifTitle(ctx, size: 20),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                tr('bible_module.audio_gift_text'),
+                textAlign: TextAlign.center,
+                style: TextStyle(height: 1.5, color: HomeV2.textMuted(ctx)),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: HomeV2.gold,
+                  foregroundColor: const Color(0xFF0A0E1A),
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                icon: const Icon(Icons.favorite_rounded),
+                label: Text(tr('bible_module.audio_support')),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const DonationScreen(),
+                      settings: const RouteSettings(name: '/donation'),
+                    ),
+                  );
+                },
+              ),
+              if (needsLogin) ...[
+                const SizedBox(height: AppSpacing.sm),
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const AuthScreen(),
+                        settings: const RouteSettings(name: '/auth'),
+                      ),
+                    );
+                  },
+                  child: Text(tr('bible_module.audio_login')),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── Akcie verša ──────────────────────────────────────────────────────────
+
+  void _snack(String msg) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  BibleChapter? get _chapterNow {
+    final (b, c) = _current;
+    return _repo.chapterSync(_t, b, c);
+  }
+
+  String _selectionRef() {
+    final (b, c) = _current;
+    return formatBibleRef(_book(b)?.name ?? b, c, _selection);
+  }
+
+  String _selectionText() => _chapterNow?.textOf(_selection) ?? '';
+
+  Future<void> _copy() async {
+    await Clipboard.setData(
+      ClipboardData(text: '${_selectionText()}\n(${_selectionRef()}, $_t)'),
+    );
+    _snack(tr('bible_module.copied'));
+    setState(_selection.clear);
+  }
+
+  Future<void> _share() async {
+    final box = context.findRenderObject() as RenderBox?;
+    await SharePlus.instance.share(
+      ShareParams(
+        text: '${_selectionText()}\n(${_selectionRef()}, $_t)\n\nlectio.one',
+        sharePositionOrigin: box != null
+            ? box.localToGlobal(Offset.zero) & box.size
+            : null,
+      ),
+    );
+  }
+
+  void _shareImage() {
+    showBibleVerseImageSheet(
+      context,
+      text: _selectionText(),
+      reference: '${_selectionRef()} · $_t',
+    );
+  }
+
+  Future<void> _bookmark() async {
+    final (b, c) = _current;
+    final bm = BibleBookmarks.instance;
+    final existing = bm.items.where(
+      (x) =>
+          x.translation == _t &&
+          x.book == b &&
+          x.chapter == c &&
+          _selection.every(x.verses.contains) &&
+          x.verses.length == _selection.length,
+    );
+    if (existing.isNotEmpty) {
+      await bm.remove(existing.first);
+      _snack(tr('bible_module.bookmark_removed'));
+    } else {
+      await bm.add(
+        BibleBookmark(
+          translation: _t,
+          book: b,
+          chapter: c,
+          verses: _selection.toList(),
+          text: _selectionText(),
+        ),
+      );
+      _snack(tr('bible_module.bookmark_added'));
+    }
+    setState(_selection.clear);
+  }
+
+  void _pray() {
+    showBiblePraySheet(
+      context,
+      text: _selectionText(),
+      reference: _selectionRef(),
+    );
+  }
+
+  // ── Panely ───────────────────────────────────────────────────────────────
+
+  void _openNavigator() {
+    final meta = _repo.meta;
+    if (meta == null) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: HomeV2.background(context),
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.bottomSheet),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        maxChildSize: 0.95,
+        builder: (ctx, controller) => Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.lg),
+          child: BibleBookPicker(
+            meta: meta,
+            translation: _t,
+            initialBook: _current.$1,
+            scrollable: true,
+            controller: controller,
+            onPick: (b, c) {
+              Navigator.pop(ctx);
+              _jump(b.code, c);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openDisplaySettings() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: HomeV2.card(context),
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.bottomSheet),
+      builder: (ctx) => ListenableBuilder(
+        listenable: _settings,
+        builder: (ctx, _) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('bible_module.display'),
+                  style: HomeV2.serifTitle(ctx, size: 20),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(tr('bible_module.font_size')),
+                Row(
+                  children: [
+                    const Icon(Icons.text_decrease_rounded, size: 18),
+                    Expanded(
+                      child: Slider(
+                        min: BibleReaderSettings.minFont,
+                        max: BibleReaderSettings.maxFont,
+                        divisions:
+                            (BibleReaderSettings.maxFont -
+                                    BibleReaderSettings.minFont)
+                                .round(),
+                        value: _settings.fontSize,
+                        onChanged: _settings.setFontSize,
+                      ),
+                    ),
+                    const Icon(Icons.text_increase_rounded, size: 22),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final t in BibleReaderTheme.values)
+                      ChoiceChip(
+                        label: Text(tr('bible_module.theme_${t.name}')),
+                        selected: _settings.theme == t,
+                        onSelected: (_) => _settings.setTheme(t),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── UI ───────────────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _settings.palette(context);
+    final controller = _controller;
+    return Theme(
+      data: Theme.of(
+        context,
+      ).copyWith(brightness: p.isDark ? Brightness.dark : Brightness.light),
+      child: Scaffold(
+        backgroundColor: p.background,
+        appBar: AppBar(
+          backgroundColor: p.background,
+          surfaceTintColor: Colors.transparent,
+          foregroundColor: p.text,
+          systemOverlayStyle: p.isDark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          titleSpacing: 0,
+          title: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: _openNavigator,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      _title(),
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.playfairDisplay(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: p.text,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.expand_more_rounded, color: p.muted),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            if (_hasAudio)
+              _audioLoading
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : StreamBuilder<PlayerState>(
+                      stream: _bus.playerStateStream,
+                      builder: (context, snap) {
+                        final st = snap.data ?? _bus.playerState;
+                        final playing =
+                            _isCurrentAudio &&
+                            st.playing &&
+                            st.processingState != ProcessingState.completed;
+                        return IconButton(
+                          tooltip: tr('bible_module.audio_listen'),
+                          icon: Icon(
+                            playing
+                                ? Icons.pause_circle_filled_rounded
+                                : Icons.headphones_rounded,
+                            color: p.accent,
+                          ),
+                          onPressed: () {
+                            final (b, c) = _current;
+                            _playChapter(b, c);
+                          },
+                        );
+                      },
+                    ),
+            TextButton(
+              onPressed: () => showBibleTranslationSheet(
+                context,
+                compare: _compare,
+                onCompare: (v) => setState(() => _compare = v),
+              ),
+              child: Text(
+                _t,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: p.accent,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: tr('bible_module.display'),
+              icon: Icon(Icons.text_fields_rounded, color: p.text),
+              onPressed: _openDisplaySettings,
+            ),
+          ],
+        ),
+        body: controller == null
+            ? const Center(child: CircularProgressIndicator())
+            : PageView.builder(
+                controller: controller,
+                itemCount: _pages.length,
+                onPageChanged: _onPage,
+                itemBuilder: (ctx, i) {
+                  final (b, c) = _pages[i];
+                  final isHl = (b, c) == _highlightPlace;
+                  return _ChapterPage(
+                    key: ValueKey('$_t|$b|$c|$_compare'),
+                    translation: _t,
+                    book: b,
+                    bookName: _book(b)?.fullName ?? b,
+                    chapter: c,
+                    palette: p,
+                    fontSize: _settings.fontSize,
+                    highlight: isHl ? _highlight : const {},
+                    selection: i == _index ? _selection : const {},
+                    compare: _compare,
+                    onVerseTap: (v) {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        if (_selection.contains(v)) {
+                          _selection.remove(v);
+                        } else {
+                          _selection.add(v);
+                        }
+                      });
+                    },
+                    onOpenLectio: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            LectioScreen(selectedDate: DateTime.now()),
+                        settings: const RouteSettings(name: '/lectio'),
+                      ),
+                    ),
+                  );
+                },
+              ),
+        bottomNavigationBar: _selection.isNotEmpty
+            ? _SelectionBar(
+                palette: p,
+                reference: _selectionRef(),
+                onCopy: _copy,
+                onShare: _share,
+                onImage: _shareImage,
+                onBookmark: _bookmark,
+                onPray: _pray,
+                onClose: () => setState(_selection.clear),
+              )
+            : (_bus.currentId?.startsWith('bible:') ?? false)
+            ? _AudioBar(
+                palette: p,
+                onToggle: () {
+                  final id = _bus.currentId!;
+                  _bus.toggle(id: id, url: 'cached');
+                },
+              )
+            : null,
+      ),
+    );
+  }
+}
+
+// ── Kapitola ───────────────────────────────────────────────────────────────
+
+class _ChapterPage extends StatefulWidget {
+  final String translation;
+  final String book;
+  final String bookName;
+  final int chapter;
+  final BiblePalette palette;
+  final double fontSize;
+  final Set<int> highlight;
+  final Set<int> selection;
+  final bool compare;
+  final ValueChanged<int> onVerseTap;
+  final VoidCallback onOpenLectio;
+
+  const _ChapterPage({
+    super.key,
+    required this.translation,
+    required this.book,
+    required this.bookName,
+    required this.chapter,
+    required this.palette,
+    required this.fontSize,
+    required this.highlight,
+    required this.selection,
+    required this.compare,
+    required this.onVerseTap,
+    required this.onOpenLectio,
+  });
+
+  @override
+  State<_ChapterPage> createState() => _ChapterPageState();
+}
+
+class _ChapterPageState extends State<_ChapterPage> {
+  final _repo = BibleRepository.instance;
+  BibleChapter? _chapter;
+  Map<String, BibleChapter> _others = const {};
+  bool _failed = false;
+  final _firstHighlightKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _chapter = _repo.chapterSync(
+      widget.translation,
+      widget.book,
+      widget.chapter,
+    );
+    _load();
+  }
+
+  Future<void> _load() async {
+    _chapter ??= await _repo.chapter(
+      widget.translation,
+      widget.book,
+      widget.chapter,
+    );
+    if (widget.compare) {
+      final others = <String, BibleChapter>{};
+      for (final t in _repo.meta?.translations ?? const <BibleTranslation>[]) {
+        if (t.code == widget.translation) continue;
+        final ch = await _repo.chapter(t.code, widget.book, widget.chapter);
+        if (ch != null) others[t.code] = ch;
+      }
+      _others = others;
+    }
+    if (!mounted) return;
+    setState(() => _failed = _chapter == null);
+    if (widget.highlight.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _firstHighlightKey.currentContext;
+        if (ctx != null) {
+          Scrollable.ensureVisible(
+            ctx,
+            alignment: 0.12,
+            duration: const Duration(milliseconds: 400),
+          );
+        }
+      });
+    }
+  }
+
+  bool get _isTodayLectio {
+    final ref = BibleRef.parse(_repo.todayLectioRef);
+    return ref != null &&
+        ref.book.toLowerCase() == widget.book.toLowerCase() &&
+        ref.chapter == widget.chapter;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    final ch = _chapter;
+    if (ch == null) {
+      if (!_failed) return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                tr('bible_module.load_error'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: p.text),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              OutlinedButton(
+                onPressed: () {
+                  setState(() => _failed = false);
+                  _load();
+                },
+                child: Text(tr('bible_module.retry')),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final verseStyle = GoogleFonts.cormorantGaramond(
+      fontSize: widget.fontSize,
+      height: 1.5,
+      fontWeight: FontWeight.w500,
+      color: p.text,
+    );
+    final numberStyle = TextStyle(
+      fontSize: widget.fontSize * 0.55,
+      fontWeight: FontWeight.w700,
+      color: p.accent,
+      fontFeatures: const [FontFeature.superscripts()],
+    );
+    final headingsBefore = <int, List<String>>{};
+    for (final h in ch.headings) {
+      (headingsBefore[h.beforeVerse] ??= []).add(h.title);
+    }
+    final bm = BibleBookmarks.instance;
+    var firstHlSeen = false;
+
+    final children = <Widget>[
+      Text(
+        widget.bookName.toUpperCase(),
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 11,
+          letterSpacing: 2,
+          fontWeight: FontWeight.w600,
+          color: p.muted,
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        widget.chapter == 0 ? tr('bible_module.prologue') : '${widget.chapter}',
+        textAlign: TextAlign.center,
+        style: GoogleFonts.cormorantGaramond(
+          fontSize: 44,
+          fontWeight: FontWeight.w600,
+          color: p.accent,
+          height: 1.1,
+        ),
+      ),
+      const SizedBox(height: AppSpacing.md),
+      if (_isTodayLectio)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          child: Material(
+            color: p.highlight,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: widget.onOpenLectio,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.wb_twilight_rounded, color: p.accent, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        tr('bible_module.lectio_banner'),
+                        style: TextStyle(color: p.text, fontSize: 14),
+                      ),
+                    ),
+                    Text(
+                      tr('bible_module.open_lectio'),
+                      style: TextStyle(
+                        color: p.accent,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+    ];
+
+    for (final v in ch.verses) {
+      for (final h in headingsBefore[v.number] ?? const <String>[]) {
+        children.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 18, bottom: 8),
+            child: Text(
+              // Kapitálky jednotne vo všetkých prekladoch (SSV má nadpisy
+              // často verzálkami, ostatné nie).
+              h.toUpperCase(),
+              style: GoogleFonts.cormorantGaramond(
+                fontSize: widget.fontSize * 0.72,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.4,
+                color: p.accent,
+                height: 1.3,
+              ),
+            ),
+          ),
+        );
+      }
+      final selected = widget.selection.contains(v.number);
+      final highlighted = widget.highlight.contains(v.number);
+      final isFirstHl = highlighted && !firstHlSeen;
+      if (highlighted) firstHlSeen = true;
+      final bookmarked = bm.isBookmarked(
+        widget.translation,
+        widget.book,
+        widget.chapter,
+        v.number,
+      );
+      final others = widget.compare
+          ? [
+              for (final e in _others.entries)
+                for (final ov in e.value.verses)
+                  if (ov.number == v.number) (e.key, ov.text),
+            ]
+          : const <(String, String)>[];
+
+      children.add(
+        GestureDetector(
+          key: isFirstHl ? _firstHighlightKey : null,
+          behavior: HitTestBehavior.opaque,
+          onTap: () => widget.onVerseTap(v.number),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            margin: const EdgeInsets.symmetric(vertical: 1),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: selected
+                  ? p.selection
+                  : highlighted
+                  ? p.highlight
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: '${v.number} ', style: numberStyle),
+                      if (bookmarked)
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Icon(
+                              Icons.bookmark_rounded,
+                              size: widget.fontSize * 0.6,
+                              color: HomeV2.gold,
+                            ),
+                          ),
+                        ),
+                      TextSpan(text: v.text),
+                    ],
+                  ),
+                  style: verseStyle,
+                ),
+                for (final (code, text) in others)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 6),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '$code  ',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: p.accent,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          TextSpan(text: text),
+                        ],
+                      ),
+                      style: verseStyle.copyWith(
+                        fontSize: widget.fontSize * 0.86,
+                        color: p.muted,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    children.add(const SizedBox(height: 120));
+
+    return Scrollbar(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          0,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            // Na tablete čitateľná šírka riadku.
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Spodné lišty ───────────────────────────────────────────────────────────
+
+class _SelectionBar extends StatelessWidget {
+  final BiblePalette palette;
+  final String reference;
+  final VoidCallback onCopy, onShare, onImage, onBookmark, onPray, onClose;
+
+  const _SelectionBar({
+    required this.palette,
+    required this.reference,
+    required this.onCopy,
+    required this.onShare,
+    required this.onImage,
+    required this.onBookmark,
+    required this.onPray,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    Widget action(IconData icon, String label, VoidCallback onTap) => Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: p.accent),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: p.text),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Container(
+      decoration: BoxDecoration(
+        color: p.isDark ? const Color(0xFF151A2A) : Colors.white,
+        boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 16)],
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      reference,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: p.text,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.close_rounded, color: p.muted),
+                    onPressed: onClose,
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  action(Icons.copy_rounded, tr('bible_module.copy'), onCopy),
+                  action(
+                    Icons.ios_share_rounded,
+                    tr('bible_module.share'),
+                    onShare,
+                  ),
+                  action(
+                    Icons.image_outlined,
+                    tr('bible_module.share_image'),
+                    onImage,
+                  ),
+                  action(
+                    Icons.bookmark_add_outlined,
+                    tr('bible_module.bookmark'),
+                    onBookmark,
+                  ),
+                  action(
+                    Icons.favorite_border_rounded,
+                    tr('bible_module.pray'),
+                    onPray,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AudioBar extends StatelessWidget {
+  final BiblePalette palette;
+  final VoidCallback onToggle;
+  const _AudioBar({required this.palette, required this.onToggle});
+
+  String _fmt(Duration d) =>
+      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    final bus = MediaPlayerBus.instance;
+    final id = bus.currentId ?? '';
+    final parts = id.split(':');
+    final book = parts.length > 3
+        ? BibleRepository.instance.meta?.book(parts[2])
+        : null;
+    final title = parts.length > 3
+        ? '${book?.name ?? parts[2]} ${bibleChapterLabel(int.tryParse(parts[3]) ?? 0)}'
+        : '';
+    return Container(
+      decoration: BoxDecoration(
+        color: p.isDark ? const Color(0xFF151A2A) : Colors.white,
+        boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 16)],
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: StreamBuilder<Duration>(
+            stream: bus.positionStream,
+            builder: (context, snap) {
+              final pos = snap.data ?? Duration.zero;
+              final dur = bus.duration ?? Duration.zero;
+              final max = dur.inMilliseconds.toDouble();
+              return Row(
+                children: [
+                  Icon(Icons.headphones_rounded, color: p.accent, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: p.text,
+                          ),
+                        ),
+                        SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 2,
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 5,
+                            ),
+                            overlayShape: SliderComponentShape.noOverlay,
+                            activeTrackColor: p.accent,
+                            thumbColor: p.accent,
+                            inactiveTrackColor: p.muted.withValues(alpha: 0.3),
+                          ),
+                          child: Slider(
+                            min: 0,
+                            max: max > 0 ? max : 1,
+                            value: max > 0
+                                ? pos.inMilliseconds.toDouble().clamp(0, max)
+                                : 0,
+                            onChanged: max > 0
+                                ? (v) => bus.seek(
+                                    Duration(milliseconds: v.round()),
+                                  )
+                                : null,
+                          ),
+                        ),
+                        Text(
+                          '${_fmt(pos)} / ${_fmt(dur)}',
+                          style: TextStyle(fontSize: 11, color: p.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  StreamBuilder<PlayerState>(
+                    stream: bus.playerStateStream,
+                    builder: (context, s) {
+                      final st = s.data ?? bus.playerState;
+                      final playing =
+                          st.playing &&
+                          st.processingState != ProcessingState.completed;
+                      return IconButton(
+                        iconSize: 40,
+                        icon: Icon(
+                          playing
+                              ? Icons.pause_circle_filled_rounded
+                              : Icons.play_circle_fill_rounded,
+                          color: p.accent,
+                        ),
+                        onPressed: onToggle,
+                      );
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

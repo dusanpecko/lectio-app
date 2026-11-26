@@ -9,6 +9,8 @@ import 'package:showcaseview/showcaseview.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../bible/bible_repository.dart';
+import '../bible/screens/bible_home_screen.dart';
 import '../models/podcast_episode.dart';
 import '../models/spiritual_exercise.dart';
 import '../services/actio_service.dart';
@@ -244,6 +246,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             SpiritualExerciseDetailScreen(slug: _exercise!.slug),
             '/spiritual-exercise',
           ),
+        ),
+      if (_hasBible)
+        FeaturedProjectCard(
+          imageAsset: 'assets/images/intro_lectio_bg.webp',
+          height: cardH,
+          icon: Icons.auto_stories_rounded,
+          badge: tr('bible_module.tile_badge'),
+          title: tr('bible_module.title'),
+          subtitle: tr('bible_module.tile_subtitle'),
+          onTap: () => _push(const BibleHomeScreen(), '/bible'),
         ),
       FeaturedProjectCard(
         imageAsset: 'assets/images/potulky_hero.webp',
@@ -601,6 +613,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _actio = quote?.text;
       _loadingActio = false;
     });
+    // Biblia: „Úryvok dnešného lectio“ a odkaz z kapitoly späť na lectio.
+    if (_localeCode == 'sk') {
+      BibleRepository.instance.todayLectioRef = quote?.suradnice;
+    }
     // Aktualizuj domovský widget „Actio" — text + súradnice dňa.
     HomeWidgetService.pushActio(
       text: quote?.text,
@@ -729,6 +745,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return null;
   }
 
+  /// Biblia je len v SK mutácii (licencie prekladov).
+  bool get _hasBible => context.locale.languageCode == 'sk';
+
+  void _openNotes() {
+    if (Supabase.instance.client.auth.currentSession != null) {
+      _push(const NotesListScreen(), '/notes');
+    } else {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr('login_required'))));
+    }
+  }
+
   void _onNavTap(int index) {
     // Launcher (Domov odstránený — menu je viditeľné len na home):
     // 0 Lectio · 1 Poznámky · 2 Modlitby · 3 Na úvod · 4 Viac
@@ -737,12 +766,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _openLectio(DateTime.now());
         break;
       case 1:
-        if (Supabase.instance.client.auth.currentSession != null) {
-          _push(const NotesListScreen(), '/notes');
+        // SK (11.3): Biblia; ostatné jazyky: Poznámky.
+        if (_hasBible) {
+          _push(const BibleHomeScreen(), '/bible');
         } else {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(tr('login_required'))));
+          _openNotes();
         }
         break;
       case 2:
@@ -935,6 +963,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           'projects.kurz.hero_title',
                           () => _push(const KurzLectioScreen(), '/kurz-lectio'),
                         ),
+                        // SK: Poznámky sa presunuli zo spodného menu sem.
+                        if (_hasBible)
+                          tile(
+                            Icons.edit_note_rounded,
+                            'notes_title',
+                            _openNotes,
+                          ),
                         tile(
                           Icons.church_rounded,
                           'devotions',
@@ -1306,6 +1341,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: GlassBottomNav(
                 currentIndex: _navIndex,
                 onTap: _onNavTap,
+                navItems: _hasBible
+                    ? GlassBottomNav.itemsWithBible
+                    : GlassBottomNav.items,
                 wrapItem: (i, child) {
                   if (i == 2) {
                     return _coachMark(

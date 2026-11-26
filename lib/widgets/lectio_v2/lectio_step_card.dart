@@ -48,6 +48,9 @@ class LectioStepCard extends StatelessWidget {
   /// Nahlásiť chybu (preklep / audio) — null = skryté.
   final VoidCallback? onReport;
 
+  /// „Otvoriť v Biblii“ pri súradnici (len SK, 11.3) — null = skryté.
+  final VoidCallback? onOpenBible;
+
   const LectioStepCard({
     super.key,
     required this.stepKey,
@@ -67,6 +70,7 @@ class LectioStepCard extends StatelessWidget {
     this.onAudioRegenerated,
     this.onExpand,
     this.onReport,
+    this.onOpenBible,
   });
 
   bool get _canAdmin =>
@@ -140,13 +144,51 @@ class LectioStepCard extends StatelessWidget {
               ),
               if (reference != null && reference!.trim().isNotEmpty) ...[
                 const SizedBox(height: 4),
-                Text(
-                  reference!,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontStyle: FontStyle.italic,
-                    color: HomeV2.textMuted(context),
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        reference!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontStyle: FontStyle.italic,
+                          color: HomeV2.textMuted(context),
+                        ),
+                      ),
+                    ),
+                    if (onOpenBible != null) ...[
+                      const SizedBox(width: 8),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: onOpenBible,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.auto_stories_rounded,
+                                size: 15,
+                                color: HomeV2.iconAccent(context),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'bible_module.open_in_bible'.tr(),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: HomeV2.iconAccent(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ],
               const SizedBox(height: AppSpacing.md),

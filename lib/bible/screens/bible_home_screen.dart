@@ -1,0 +1,357 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import '../../shared/app_spacing.dart';
+import '../../widgets/home_v2/home_v2_tokens.dart';
+import '../bible_models.dart';
+import '../bible_repository.dart';
+import '../bible_text.dart';
+import '../widgets/bible_book_picker.dart';
+import '../widgets/bible_translation_sheet.dart';
+import 'bible_bookmarks_screen.dart';
+import 'bible_reader_screen.dart';
+import 'bible_search_screen.dart';
+
+/// Úvod Biblie (záložka v spodnom menu + dlaždica na home, len SK).
+class BibleHomeScreen extends StatefulWidget {
+  const BibleHomeScreen({super.key});
+
+  @override
+  State<BibleHomeScreen> createState() => _BibleHomeScreenState();
+}
+
+class _BibleHomeScreenState extends State<BibleHomeScreen> {
+  final _repo = BibleRepository.instance;
+  bool _metaFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _repo.addListener(_onRepo);
+    _start();
+  }
+
+  Future<void> _start() async {
+    await _repo.init();
+    if (!mounted) return;
+    setState(() => _metaFailed = _repo.meta == null);
+    if (_repo.meta != null) await _repo.ensureDefaultDownloaded();
+  }
+
+  Future<void> _retry() async {
+    setState(() => _metaFailed = false);
+    final ok = await _repo.refreshMeta();
+    if (!mounted) return;
+    setState(() => _metaFailed = !ok);
+    if (ok) await _repo.ensureDefaultDownloaded();
+  }
+
+  @override
+  void dispose() {
+    _repo.removeListener(_onRepo);
+    super.dispose();
+  }
+
+  void _onRepo() {
+    if (mounted) setState(() {});
+  }
+
+  void _open(String book, int chapter, {Set<int> highlight = const {}}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BibleReaderScreen(
+          book: book,
+          chapter: chapter,
+          highlight: highlight,
+        ),
+        settings: const RouteSettings(name: '/bible/reader'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = _repo.meta;
+    return Scaffold(
+      backgroundColor: HomeV2.background(context),
+      appBar: AppBar(
+        backgroundColor: HomeV2.background(context),
+        surfaceTintColor: Colors.transparent,
+        title: Text(
+          tr('bible_module.title'),
+          style: HomeV2.serifTitle(context, size: 24),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.search_rounded),
+            tooltip: tr('bible_module.search'),
+            onPressed: meta == null
+                ? null
+                : () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const BibleSearchScreen(),
+                      settings: const RouteSettings(name: '/bible/search'),
+                    ),
+                  ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.bookmarks_outlined),
+            tooltip: tr('bible_module.bookmarks'),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const BibleBookmarksScreen(),
+                settings: const RouteSettings(name: '/bible/bookmarks'),
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: meta == null
+          ? _emptyState(context)
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.xxl,
+              ),
+              children: [
+                ..._shortcuts(context, meta),
+                _translationRow(context, meta),
+                _offlineBanner(context),
+                const SizedBox(height: AppSpacing.lg),
+                BibleBookPicker(
+                  // Pri zmene prekladu sa zoznam kapitol prepočíta.
+                  key: ValueKey(_repo.translation),
+                  meta: meta,
+                  translation: _repo.translation,
+                  onPick: (b, c) => _open(b.code, c),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                Text(
+                  meta.translation(_repo.translation)?.attribution ?? '',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: HomeV2.textMuted(context),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _emptyState(BuildContext context) {
+    if (!_metaFailed) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.wifi_off_rounded,
+              size: 40,
+              color: HomeV2.textMuted(context),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(tr('bible_module.meta_error'), textAlign: TextAlign.center),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton(
+              onPressed: _retry,
+              child: Text(tr('bible_module.retry')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _shortcuts(BuildContext context, BibleMeta meta) {
+    final out = <Widget>[];
+    final last = _repo.lastPlace;
+    final lastBook = last != null ? meta.book(last.book) : null;
+    if (last != null && lastBook != null) {
+      out.add(
+        _ShortcutCard(
+          icon: Icons.auto_stories_rounded,
+          label: tr('bible_module.continue'),
+          title: '${lastBook.name} ${bibleChapterLabel(last.chapter)}',
+          onTap: () => _open(last.book, last.chapter),
+        ),
+      );
+    }
+    final ref = BibleRef.parse(_repo.todayLectioRef);
+    final refBook = ref != null ? meta.book(ref.book) : null;
+    if (ref != null && refBook != null) {
+      out.add(
+        _ShortcutCard(
+          icon: Icons.wb_twilight_rounded,
+          label: tr('bible_module.today_lectio'),
+          title: _repo.todayLectioRef!.trim(),
+          gold: true,
+          onTap: () => _open(refBook.code, ref.chapter, highlight: ref.verses),
+        ),
+      );
+    }
+    if (out.isNotEmpty) out.add(const SizedBox(height: AppSpacing.md));
+    return out;
+  }
+
+  Widget _translationRow(BuildContext context, BibleMeta meta) {
+    final t = meta.translation(_repo.translation);
+    return Material(
+      color: HomeV2.card(context),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => showBibleTranslationSheet(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: 12,
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.translate_rounded, color: HomeV2.iconAccent(context)),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('bible_module.translation'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: HomeV2.textMuted(context),
+                      ),
+                    ),
+                    Text(
+                      t?.name ?? _repo.translation,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: HomeV2.textDark(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_repo.isDownloaded(_repo.translation))
+                Icon(
+                  Icons.offline_pin_rounded,
+                  size: 20,
+                  color: HomeV2.iconAccent(context),
+                ),
+              Icon(Icons.expand_more_rounded, color: HomeV2.textMuted(context)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Prvé stiahnutie SSV — nech človek vie, prečo chvíľu čaká na hľadanie.
+  Widget _offlineBanner(BuildContext context) {
+    final d = _repo.downloadOf(BibleRepository.defaultTranslation);
+    if (d == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('bible_module.preparing_offline'),
+            style: TextStyle(fontSize: 12, color: HomeV2.textMuted(context)),
+          ),
+          const SizedBox(height: 4),
+          LinearProgressIndicator(
+            value: d.progress,
+            minHeight: 3,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShortcutCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String title;
+  final bool gold;
+  final VoidCallback onTap;
+
+  const _ShortcutCard({
+    required this.icon,
+    required this.label,
+    required this.title,
+    required this.onTap,
+    this.gold = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = gold ? HomeV2.gold : HomeV2.iconAccent(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Material(
+        color: HomeV2.card(context),
+        borderRadius: BorderRadius.circular(HomeV2.radiusSm),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(HomeV2.radiusSm),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: accent),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: HomeV2.textMuted(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        title,
+                        style: HomeV2.serifTitle(
+                          context,
+                          size: 18,
+                          weight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: HomeV2.textMuted(context),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

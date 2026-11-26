@@ -11,6 +11,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'dart:async';
 
 
+import '../bible/bible_text.dart';
+import '../bible/screens/bible_reader_screen.dart';
 import '../models/podcast_episode.dart';
 import '../services/audio_download_service.dart';
 import '../services/connectivity_service.dart';
@@ -1019,6 +1021,27 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
     );
   }
 
+  /// 11.3: celá kapitola v Biblii so zvýrazneným úryvkom, v rovnakom
+  /// preklade ako lectio (biblia_1 = SSV, biblia_2 = Jeruzalemská/BOT,
+  /// biblia_3 = SEB).
+  void _openInBible(String? suradnice) {
+    final ref = BibleRef.parse(suradnice);
+    if (ref == null) return;
+    const map = {'biblia_1': 'SSV', 'biblia_2': 'BOT', 'biblia_3': 'SEB'};
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BibleReaderScreen(
+          book: ref.book,
+          chapter: ref.chapter,
+          highlight: ref.verses,
+          translation: map[_selectedBible],
+        ),
+        settings: const RouteSettings(name: '/bible/reader'),
+      ),
+    );
+  }
+
   void _openReader(int index) {
     if (_readerSteps.isEmpty) return;
     // Reader index ↔ slide index je 1:1 (čítací krok sa pridáva paralelne so
@@ -1154,6 +1177,9 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
           language: _locale,
           onExpand: () => _openReader(readerIndex),
           onReport: () => _reportError('${_selectedBible}_audio', bibleTitle, bibleText),
+          onOpenBible: _locale == 'sk' && suradnice.isNotEmpty
+              ? () => _openInBible(data['suradnice_pismo'] as String?)
+              : null,
         ),
       ));
     }

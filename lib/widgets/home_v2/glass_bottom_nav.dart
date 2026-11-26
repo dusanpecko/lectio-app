@@ -16,10 +16,13 @@ class GlassNavItem {
 }
 
 /// Plávajúci „glassmorphism" bottom navigation bar (blur + pološíbiele pozadie).
-/// Položky: Domov · Lectio · Modlitby · Na úvod · Viac.
+/// Položky: Lectio · Poznámky/Biblia · Modlitby · Na úvod · Viac.
 class GlassBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
+
+  /// Položky menu — default [items]; SK mutácia má namiesto Poznámok Bibliu.
+  final List<GlassNavItem> navItems;
 
   /// Voliteľný obal okolo položky menu (podľa indexu) — používa sa pre coach
   /// marks (showcase). Ak je null, položka sa vykreslí bez obalu.
@@ -30,7 +33,20 @@ class GlassBottomNav extends StatelessWidget {
     required this.currentIndex,
     required this.onTap,
     this.wrapItem,
+    this.navItems = items,
   });
+
+  /// SK (11.3): Biblia nahrádza Poznámky — tie sú v menu „Viac“.
+  static const List<GlassNavItem> itemsWithBible = [
+    GlassNavItem(icon: Icons.menu_book_rounded, labelKey: 'nav_lectio'),
+    GlassNavItem(icon: Icons.auto_stories_rounded, labelKey: 'nav_bible'),
+    GlassNavItem(
+      icon: Icons.volunteer_activism_rounded,
+      labelKey: 'nav_prayers',
+    ),
+    GlassNavItem(icon: Icons.article_rounded, labelKey: 'nav_intro'),
+    GlassNavItem(icon: Icons.grid_view_rounded, labelKey: 'nav_more'),
+  ];
 
   static const List<GlassNavItem> items = [
     GlassNavItem(icon: Icons.menu_book_rounded, labelKey: 'nav_lectio'),
@@ -79,9 +95,9 @@ class GlassBottomNav extends StatelessWidget {
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: List.generate(items.length, (index) {
+                children: List.generate(navItems.length, (index) {
                   final Widget button = _NavButton(
-                    item: items[index],
+                    item: navItems[index],
                     isActive: index == currentIndex,
                     onTap: () {
                       HapticFeedback.selectionClick();
