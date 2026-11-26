@@ -187,7 +187,9 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
         ),
       );
     }
-    final ref = BibleRef.parse(_repo.todayLectioRef);
+    final ref = _repo.showTodayLectio
+        ? BibleRef.parse(_repo.todayLectioRef)
+        : null;
     final refBook = ref != null ? meta.book(ref.book) : null;
     if (ref != null && refBook != null) {
       out.add(
@@ -197,6 +199,7 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
           title: _repo.todayLectioRef!.trim(),
           gold: true,
           onTap: () => _open(refBook.code, ref.chapter, highlight: ref.verses),
+          onDismiss: _repo.dismissTodayLectio,
         ),
       );
     }

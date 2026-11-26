@@ -68,6 +68,15 @@ class BibleRepository extends ChangeNotifier {
   /// kapitola Biblie vedela ukázať „K tomuto úryvku je dnešné lectio“.
   String? todayLectioRef;
 
+  /// Skrytý úryvok lectio — len v pamäti, po reštarte appky sa karta vráti.
+  String? _dismissedLectioRef;
+  bool get showTodayLectio =>
+      todayLectioRef != null && todayLectioRef != _dismissedLectioRef;
+  void dismissTodayLectio() {
+    _dismissedLectioRef = todayLectioRef;
+    notifyListeners();
+  }
+
   Directory? _dir;
   final Map<String, int> _downloaded = {}; // kód → verzia na disku
   final Map<String, _BundleData> _bundles = {}; // načítané v pamäti
@@ -320,7 +329,7 @@ class BibleRepository extends ChangeNotifier {
     String t,
     String query, {
     int limit = 300,
-    bool newTestamentOnly = false,
+    bool? newTestament, // null = celé Písmo
   }) async {
     final b = await _bundle(t);
     if (b == null) return null;
@@ -328,17 +337,17 @@ class BibleRepository extends ChangeNotifier {
       query,
     ).split(RegExp(r'\s+')).where((w) => w.length >= 2).toList();
     if (words.isEmpty) return const [];
-    final nt = newTestamentOnly
-        ? {
+    final scope = newTestament == null
+        ? null
+        : {
             for (final bk in _meta?.books ?? const <BibleBook>[])
-              if (bk.isNewTestament) bk.code,
-          }
-        : null;
+              if (bk.isNewTestament == newTestament) bk.code,
+          };
     final hits = <BibleSearchHit>[];
     final idx = b.index;
     for (var i = 0; i < idx.length; i++) {
       final e = idx[i];
-      if (nt != null && !nt.contains(e.book)) continue;
+      if (scope != null && !scope.contains(e.book)) continue;
       var ok = true;
       for (final w in words) {
         if (!e.norm.contains(w)) {
