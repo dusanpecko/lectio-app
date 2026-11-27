@@ -6,25 +6,27 @@ import '../../widgets/home_v2/home_v2_tokens.dart';
 import '../bible_repository.dart';
 
 /// Panel výberu prekladu so stavom offline balíka (stiahnuť / odstrániť).
-/// [compare] != null → zobrazí aj prepínač porovnania prekladov (čítačka).
+/// [compareWith] != null → zobrazí aj porovnanie prekladov (čítačka):
+/// prepínač + výber, ktoré preklady sa ukážu pod hlavným (prázdne = vypnuté).
 Future<void> showBibleTranslationSheet(
   BuildContext context, {
-  bool? compare,
-  ValueChanged<bool>? onCompare,
+  Set<String>? compareWith,
+  ValueChanged<Set<String>>? onCompare,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: HomeV2.card(context),
     shape: RoundedRectangleBorder(borderRadius: AppRadius.bottomSheet),
-    builder: (_) => _TranslationSheet(compare: compare, onCompare: onCompare),
+    builder: (_) =>
+        _TranslationSheet(compareWith: compareWith, onCompare: onCompare),
   );
 }
 
 class _TranslationSheet extends StatefulWidget {
-  final bool? compare;
-  final ValueChanged<bool>? onCompare;
-  const _TranslationSheet({this.compare, this.onCompare});
+  final Set<String>? compareWith;
+  final ValueChanged<Set<String>>? onCompare;
+  const _TranslationSheet({this.compareWith, this.onCompare});
 
   @override
   State<_TranslationSheet> createState() => _TranslationSheetState();
@@ -32,11 +34,23 @@ class _TranslationSheet extends StatefulWidget {
 
 class _TranslationSheetState extends State<_TranslationSheet> {
   final _repo = BibleRepository.instance;
+  late Set<String> _compareWith = {...?widget.compareWith};
 
   @override
   void initState() {
     super.initState();
     _repo.addListener(_changed);
+  }
+
+  /// Preklady na porovnanie = všetky okrem hlavného.
+  List<(String, String)> _others() => [
+    for (final t in _repo.meta?.translations ?? const [])
+      if (t.code != _repo.translation) (t.code, t.name),
+  ];
+
+  void _setCompare(Set<String> v) {
+    setState(() => _compareWith = v);
+    widget.onCompare?.call(v);
   }
 
   @override
@@ -57,6 +71,8 @@ class _TranslationSheetState extends State<_TranslationSheet> {
       );
     }
   }
+
+  bool get _compareActive => _compareWith.any((c) => c != _repo.translation);
 
   @override
   Widget build(BuildContext context) {
@@ -91,17 +107,42 @@ class _TranslationSheetState extends State<_TranslationSheet> {
             ),
             const SizedBox(height: AppSpacing.sm),
             for (final t in meta.translations) _row(context, t.code, t.name),
-            if (widget.compare != null) ...[
+            if (widget.compareWith != null) ...[
               const Divider(height: AppSpacing.xl),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                value: widget.compare!,
+                value: _compareActive,
                 title: Text(tr('bible_module.compare')),
-                onChanged: (v) {
-                  widget.onCompare?.call(v);
-                  Navigator.pop(context);
-                },
+                onChanged: (v) => _setCompare(
+                  v ? {for (final o in _others()) o.$1} : <String>{},
+                ),
               ),
+              if (_compareActive) ...[
+                Text(
+                  tr('bible_module.compare_with'),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: HomeV2.textMuted(context),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (code, name) in _others())
+                      FilterChip(
+                        label: Text(name),
+                        selected: _compareWith.contains(code),
+                        onSelected: (on) {
+                          final next = {..._compareWith};
+                          on ? next.add(code) : next.remove(code);
+                          _setCompare(next);
+                        },
+                      ),
+                  ],
+                ),
+              ],
             ],
           ],
         ),

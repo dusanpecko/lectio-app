@@ -59,7 +59,9 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
   PageController? _controller;
   int _index = 0;
   final Set<int> _selection = {};
-  bool _compare = false;
+
+  /// Preklady zobrazené pod hlavným (prázdne = porovnanie vypnuté).
+  Set<String> _compareWith = {};
   late (String, int) _highlightPlace;
   Set<int> _highlight = const {};
   bool _audioLoading = false;
@@ -533,6 +535,33 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
+                Text(tr('bible_module.font')),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: Text(tr('bible_module.font_app')),
+                      selected: !_settings.serif,
+                      onSelected: (_) => _settings.setSerif(false),
+                    ),
+                    ChoiceChip(
+                      label: Text(
+                        tr('bible_module.font_serif'),
+                        style: GoogleFonts.cormorantGaramond(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      selected: _settings.serif,
+                      onSelected: (_) => _settings.setSerif(true),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(tr('bible_module.mode')),
+                const SizedBox(height: AppSpacing.sm),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -634,8 +663,8 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
             TextButton(
               onPressed: () => showBibleTranslationSheet(
                 context,
-                compare: _compare,
-                onCompare: (v) => setState(() => _compare = v),
+                compareWith: _compareWith,
+                onCompare: (v) => setState(() => _compareWith = v),
               ),
               child: Text(
                 _t,
@@ -663,7 +692,9 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                   final (b, c) = _pages[i];
                   final isHl = (b, c) == _highlightPlace;
                   return _ChapterPage(
-                    key: ValueKey('$_t|$b|$c|$_compare'),
+                    key: ValueKey(
+                      '$_t|$b|$c|${_compareWith.join(',')}|${_settings.serif}',
+                    ),
                     translation: _t,
                     book: b,
                     bookName: _book(b)?.fullName ?? b,
@@ -673,7 +704,8 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                     highlight: isHl ? _highlight : const {},
                     selection: i == _index ? _selection : const {},
                     playingVerse: i == _index ? _playingVerse : null,
-                    compare: _compare,
+                    compareWith: _compareWith,
+                    serif: _settings.serif,
                     onVerseTap: (v) {
                       HapticFeedback.selectionClick();
                       setState(() {
@@ -738,7 +770,8 @@ class _ChapterPage extends StatefulWidget {
   final double fontSize;
   final Set<int> highlight;
   final Set<int> selection;
-  final bool compare;
+  final Set<String> compareWith;
+  final bool serif;
   final ValueChanged<int> onVerseTap;
   final VoidCallback onOpenLectio;
 
@@ -755,7 +788,8 @@ class _ChapterPage extends StatefulWidget {
     required this.fontSize,
     required this.highlight,
     required this.selection,
-    required this.compare,
+    required this.compareWith,
+    required this.serif,
     required this.onVerseTap,
     required this.onOpenLectio,
     this.playingVerse,
@@ -767,6 +801,8 @@ class _ChapterPage extends StatefulWidget {
 
 class _ChapterPageState extends State<_ChapterPage> {
   final _repo = BibleRepository.instance;
+
+  bool get _compare => widget.compareWith.any((c) => c != widget.translation);
   BibleChapter? _chapter;
   Map<String, BibleChapter> _others = const {};
   bool _failed = false;
@@ -816,10 +852,11 @@ class _ChapterPageState extends State<_ChapterPage> {
       widget.book,
       widget.chapter,
     );
-    if (widget.compare) {
+    if (_compare) {
       final others = <String, BibleChapter>{};
       for (final t in _repo.meta?.translations ?? const <BibleTranslation>[]) {
         if (t.code == widget.translation) continue;
+        if (!widget.compareWith.contains(t.code)) continue;
         final ch = await _repo.chapter(t.code, widget.book, widget.chapter);
         if (ch != null) others[t.code] = ch;
       }
@@ -880,14 +917,19 @@ class _ChapterPageState extends State<_ChapterPage> {
       );
     }
 
-    final verseStyle = GoogleFonts.cormorantGaramond(
-      fontSize: widget.fontSize,
-      height: 1.5,
-      fontWeight: FontWeight.w500,
-      color: p.text,
-    );
+    // Predvolene písmo appky (ako text lectia); „Knižné“ = Cormorant Garamond.
+    // Cormorant je opticky menší → písmo appky v pomere 0,86 (21 → 18 ako lectio).
+    final baseSize = widget.serif ? widget.fontSize : widget.fontSize * 0.86;
+    final verseStyle = widget.serif
+        ? GoogleFonts.cormorantGaramond(
+            fontSize: baseSize,
+            height: 1.5,
+            fontWeight: FontWeight.w500,
+            color: p.text,
+          )
+        : TextStyle(fontSize: baseSize, height: 1.7, color: p.text);
     final numberStyle = TextStyle(
-      fontSize: widget.fontSize * 0.55,
+      fontSize: baseSize * (widget.serif ? 0.55 : 0.62),
       fontWeight: FontWeight.w700,
       color: p.accent,
       fontFeatures: const [FontFeature.superscripts()],
@@ -913,12 +955,19 @@ class _ChapterPageState extends State<_ChapterPage> {
       Text(
         widget.chapter == 0 ? tr('bible_module.prologue') : '${widget.chapter}',
         textAlign: TextAlign.center,
-        style: GoogleFonts.cormorantGaramond(
-          fontSize: 44,
-          fontWeight: FontWeight.w600,
-          color: p.accent,
-          height: 1.1,
-        ),
+        style: widget.serif
+            ? GoogleFonts.cormorantGaramond(
+                fontSize: 44,
+                fontWeight: FontWeight.w600,
+                color: p.accent,
+                height: 1.1,
+              )
+            : GoogleFonts.playfairDisplay(
+                fontSize: 38,
+                fontWeight: FontWeight.w700,
+                color: p.accent,
+                height: 1.15,
+              ),
       ),
       const SizedBox(height: AppSpacing.md),
       if (_isTodayLectio)
@@ -970,13 +1019,21 @@ class _ChapterPageState extends State<_ChapterPage> {
               // Kapitálky jednotne vo všetkých prekladoch (SSV má nadpisy
               // často verzálkami, ostatné nie).
               h.toUpperCase(),
-              style: GoogleFonts.cormorantGaramond(
-                fontSize: widget.fontSize * 0.72,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.4,
-                color: p.accent,
-                height: 1.3,
-              ),
+              style: widget.serif
+                  ? GoogleFonts.cormorantGaramond(
+                      fontSize: widget.fontSize * 0.72,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.4,
+                      color: p.accent,
+                      height: 1.3,
+                    )
+                  : TextStyle(
+                      fontSize: baseSize * 0.68,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2,
+                      color: p.accent,
+                      height: 1.4,
+                    ),
             ),
           ),
         );
@@ -990,7 +1047,7 @@ class _ChapterPageState extends State<_ChapterPage> {
         widget.chapter,
         v.number,
       );
-      final others = widget.compare
+      final others = _compare
           ? [
               for (final e in _others.entries)
                 for (final ov in e.value.verses)
@@ -1060,7 +1117,7 @@ class _ChapterPageState extends State<_ChapterPage> {
                         ],
                       ),
                       style: verseStyle.copyWith(
-                        fontSize: widget.fontSize * 0.86,
+                        fontSize: baseSize * 0.86,
                         color: p.muted,
                       ),
                     ),

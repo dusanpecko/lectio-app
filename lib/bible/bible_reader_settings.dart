@@ -64,6 +64,7 @@ class BibleReaderSettings extends ChangeNotifier {
 
   static const _kFont = 'bible.fontSize';
   static const _kTheme = 'bible.theme';
+  static const _kSerif = 'bible.serif';
   static const minFont = 16.0;
   static const maxFont = 34.0;
 
@@ -71,6 +72,10 @@ class BibleReaderSettings extends ChangeNotifier {
   double get fontSize => _fontSize;
   BibleReaderTheme _theme = BibleReaderTheme.system;
   BibleReaderTheme get theme => _theme;
+
+  /// false = písmo appky (ako lectio), true = knižné pätkové (Cormorant).
+  bool _serif = false;
+  bool get serif => _serif;
   bool _loaded = false;
 
   Future<void> load() async {
@@ -83,6 +88,7 @@ class BibleReaderSettings extends ChangeNotifier {
       (e) => e.name == t,
       orElse: () => BibleReaderTheme.system,
     );
+    _serif = prefs.getBool(_kSerif) ?? false;
     notifyListeners();
   }
 
@@ -91,6 +97,13 @@ class BibleReaderSettings extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_kFont, _fontSize);
+  }
+
+  Future<void> setSerif(bool v) async {
+    _serif = v;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kSerif, v);
   }
 
   Future<void> setTheme(BibleReaderTheme t) async {

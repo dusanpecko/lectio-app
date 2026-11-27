@@ -7,9 +7,11 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../shared/app_spacing.dart';
 import '../../widgets/home_v2/home_v2_tokens.dart';
 import '../bible_models.dart';
+import '../bible_reader_settings.dart';
 import '../bible_repository.dart';
 import '../bible_text.dart';
 import '../widgets/bible_book_picker.dart';
+import '../widgets/bible_hero.dart';
 import 'bible_reader_screen.dart';
 
 /// Hľadanie v stiahnutom preklade (bez diakritiky, všetky slová musia byť
@@ -39,6 +41,10 @@ class _BibleSearchScreenState extends State<BibleSearchScreen> {
   void initState() {
     super.initState();
     _repo.addListener(_onRepo);
+    // Písmo výsledkov podľa nastavenia čítačky (ak čítačka ešte nebola otvorená).
+    BibleReaderSettings.instance.load().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -106,41 +112,24 @@ class _BibleSearchScreenState extends State<BibleSearchScreen> {
     ).split(RegExp(r'\s+')).where((w) => w.length >= 2).toList();
     return Scaffold(
       backgroundColor: HomeV2.background(context),
-      appBar: AppBar(
-        backgroundColor: HomeV2.background(context),
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          tr('bible_module.search'),
-          style: HomeV2.serifTitle(context, size: 22),
-        ),
-        actions: [
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(right: AppSpacing.lg),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: HomeV2.primary.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                _repo.translation,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.5,
-                  color: HomeV2.iconAccent(context),
-                ),
+      body: Column(
+        children: [
+          BibleHero(
+            title: tr('bible_module.search'),
+            subtitle: Text(
+              _repo.meta?.translation(_repo.translation)?.name ??
+                  _repo.translation,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: HomeV2.textMuted(context),
               ),
             ),
           ),
-        ],
-      ),
-      body: Column(
-        children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
-              AppSpacing.xs,
+              0,
               AppSpacing.lg,
               AppSpacing.md,
             ),
@@ -177,12 +166,28 @@ class _BibleSearchScreenState extends State<BibleSearchScreen> {
         textInputAction: TextInputAction.search,
         onChanged: _onChanged,
         onSubmitted: (_) => _run(),
-        style: TextStyle(fontSize: 16, color: HomeV2.textDark(context)),
+        style: TextStyle(fontSize: 15, color: HomeV2.textDark(context)),
         decoration: InputDecoration(
           hintText: tr('bible_module.search_hint'),
           hintStyle: TextStyle(color: HomeV2.textMuted(context)),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 16),
+          filled: true,
+          fillColor: Colors.transparent,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(HomeV2.radiusSm),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(HomeV2.radiusSm),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(HomeV2.radiusSm),
+            borderSide: BorderSide(color: HomeV2.primary, width: 1.5),
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 16,
+          ),
           prefixIcon: Icon(
             Icons.search_rounded,
             color: HomeV2.iconAccent(context),
@@ -191,7 +196,7 @@ class _BibleSearchScreenState extends State<BibleSearchScreen> {
               ? null
               : IconButton(
                   icon: Icon(
-                    Icons.close_rounded,
+                    Icons.clear_rounded,
                     color: HomeV2.textMuted(context),
                   ),
                   onPressed: () {
@@ -584,12 +589,19 @@ class _Highlighted extends StatelessWidget {
     }
     return Text.rich(
       TextSpan(children: spans),
-      style: GoogleFonts.cormorantGaramond(
-        fontSize: 18,
-        height: 1.4,
-        fontWeight: FontWeight.w500,
-        color: HomeV2.textDark(context),
-      ),
+      // Rovnaké písmo ako čítačka (Písmo: Ako v aplikácii / Knižné).
+      style: BibleReaderSettings.instance.serif
+          ? GoogleFonts.cormorantGaramond(
+              fontSize: 18,
+              height: 1.4,
+              fontWeight: FontWeight.w500,
+              color: HomeV2.textDark(context),
+            )
+          : TextStyle(
+              fontSize: 15.5,
+              height: 1.5,
+              color: HomeV2.textDark(context),
+            ),
     );
   }
 }

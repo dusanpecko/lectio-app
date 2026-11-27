@@ -7,6 +7,7 @@ import '../bible_models.dart';
 import '../bible_repository.dart';
 import '../bible_text.dart';
 import '../widgets/bible_book_picker.dart';
+import '../widgets/bible_hero.dart';
 import '../widgets/bible_translation_sheet.dart';
 import 'bible_bookmarks_screen.dart';
 import 'bible_reader_screen.dart';
@@ -75,72 +76,73 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
     final meta = _repo.meta;
     return Scaffold(
       backgroundColor: HomeV2.background(context),
-      appBar: AppBar(
-        backgroundColor: HomeV2.background(context),
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          tr('bible_module.title'),
-          style: HomeV2.serifTitle(context, size: 24),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search_rounded),
-            tooltip: tr('bible_module.search'),
-            onPressed: meta == null
-                ? null
-                : () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const BibleSearchScreen(),
-                      settings: const RouteSettings(name: '/bible/search'),
-                    ),
-                  ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.bookmarks_outlined),
-            tooltip: tr('bible_module.bookmarks'),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const BibleBookmarksScreen(),
-                settings: const RouteSettings(name: '/bible/bookmarks'),
+      body: Column(
+        children: [
+          BibleHero(
+            title: tr('bible_module.title'),
+            actions: [
+              BibleHeroAction(
+                icon: Icons.search_rounded,
+                tooltip: tr('bible_module.search'),
+                onTap: meta == null
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const BibleSearchScreen(),
+                          settings: const RouteSettings(name: '/bible/search'),
+                        ),
+                      ),
               ),
-            ),
+              BibleHeroAction(
+                icon: Icons.bookmarks_outlined,
+                tooltip: tr('bible_module.bookmarks'),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const BibleBookmarksScreen(),
+                    settings: const RouteSettings(name: '/bible/bookmarks'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Expanded(
+            child: meta == null
+                ? _emptyState(context)
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.xxl,
+                    ),
+                    children: [
+                      ..._shortcuts(context, meta),
+                      _translationRow(context, meta),
+                      _offlineBanner(context),
+                      const SizedBox(height: AppSpacing.lg),
+                      BibleBookPicker(
+                        // Pri zmene prekladu sa zoznam kapitol prepočíta.
+                        key: ValueKey(_repo.translation),
+                        meta: meta,
+                        translation: _repo.translation,
+                        onPick: (b, c) => _open(b.code, c),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      Text(
+                        meta.translation(_repo.translation)?.attribution ?? '',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: HomeV2.textMuted(context),
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         ],
       ),
-      body: meta == null
-          ? _emptyState(context)
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                AppSpacing.xxl,
-              ),
-              children: [
-                ..._shortcuts(context, meta),
-                _translationRow(context, meta),
-                _offlineBanner(context),
-                const SizedBox(height: AppSpacing.lg),
-                BibleBookPicker(
-                  // Pri zmene prekladu sa zoznam kapitol prepočíta.
-                  key: ValueKey(_repo.translation),
-                  meta: meta,
-                  translation: _repo.translation,
-                  onPick: (b, c) => _open(b.code, c),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                Text(
-                  meta.translation(_repo.translation)?.attribution ?? '',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: HomeV2.textMuted(context),
-                  ),
-                ),
-              ],
-            ),
     );
   }
 

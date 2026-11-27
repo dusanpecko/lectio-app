@@ -25,7 +25,14 @@ class BibleDownload {
       total != null && total! > 0 ? (received / total!).clamp(0, 1) : null;
 }
 
-enum BibleAudioStatus { ok, needsLogin, supportersOnly, missing, offline, error }
+enum BibleAudioStatus {
+  ok,
+  needsLogin,
+  supportersOnly,
+  missing,
+  offline,
+  error,
+}
 
 class BibleAudioResult {
   final BibleAudioStatus status;
@@ -408,7 +415,9 @@ class BibleRepository extends ChangeNotifier {
     } catch (e) {
       appLogger.w('Bible audio: $e');
       // Bez internetu (aj na simulátore, kde connectivity hlási „online“).
-      if (e is SocketException || e is TimeoutException || e is http.ClientException) {
+      if (e is SocketException ||
+          e is TimeoutException ||
+          e is http.ClientException) {
         return const BibleAudioResult(BibleAudioStatus.offline);
       }
       return const BibleAudioResult(BibleAudioStatus.error);
