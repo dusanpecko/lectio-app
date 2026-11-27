@@ -263,20 +263,33 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
             ),
           ),
           const SizedBox(width: AppSpacing.lg),
+          // Tajná veta stále na očiach + tenký priebeh dňa pod ňou.
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(end: progress),
-                duration: const Duration(milliseconds: 500),
-                curve: Curves.easeOutCubic,
-                builder: (_, v, _) => LinearProgressIndicator(
-                  value: v,
-                  minHeight: 5,
-                  backgroundColor: PotulkyColors.tint(context),
-                  valueColor: const AlwaysStoppedAnimation(HomeV2.primary),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MiniVerseStrip(
+                  day: day,
+                  revealed: _completedBefore || _step.index > _Step.letter.index
+                      ? {day.letter.position}
+                      : const {},
                 ),
-              ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: progress),
+                    duration: const Duration(milliseconds: 500),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, _) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 3,
+                      backgroundColor: PotulkyColors.tint(context),
+                      valueColor: const AlwaysStoppedAnimation(HomeV2.primary),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

@@ -606,13 +606,78 @@ class VerseStrip extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       child: ImageFiltered(
-        imageFilter: ui.ImageFilter.blur(sigmaX: 2.2, sigmaY: 2.2),
+        imageFilter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
         child: Text(
           ch,
           textScaler: TextScaler.noScaling,
           style: hebrewStyle(size: 19, color: Colors.white),
         ),
       ),
+    );
+  }
+}
+
+/// Malá tajná veta do hornej lišty — 27 políčok podľa šírky, bez nadpisu.
+/// Predošlé dni rozmazané, dnešné písmeno zlaté po získaní.
+class MiniVerseStrip extends StatelessWidget {
+  final PotulkyDay day;
+  final Set<int> revealed;
+  const MiniVerseStrip({super.key, required this.day, required this.revealed});
+
+  @override
+  Widget build(BuildContext context) {
+    final letters = day.verseLetters;
+    return LayoutBuilder(
+      builder: (context, box) {
+        const gap = 2.0;
+        final n = letters.length;
+        final w = ((box.maxWidth - gap * (n - 1)) / n).clamp(8.0, 18.0);
+        final h = w * 1.3;
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < n; i++) ...[
+                if (i > 0) const SizedBox(width: gap),
+                _cell(context, letters[i], i + 1, w, h),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _cell(BuildContext context, String ch, int pos, double w, double h) {
+    final on = revealed.contains(pos);
+    final earlier = pos < day.letter.position && !on;
+    final letter = Text(
+      ch,
+      textScaler: TextScaler.noScaling,
+      style: hebrewStyle(size: w * 0.78, color: Colors.white),
+    );
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 500),
+      width: w,
+      height: h,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: on
+            ? PotulkyColors.gold
+            : earlier
+            ? PotulkyColors.gold.withValues(alpha: 0.35)
+            : PotulkyColors.tint(context),
+        borderRadius: BorderRadius.circular(w * 0.25),
+      ),
+      child: on
+          ? letter
+          : earlier
+          ? ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+              child: letter,
+            )
+          : null,
     );
   }
 }
