@@ -2118,6 +2118,7 @@
     "audio_support": "Support lectio.one",
     "audio_missing": "Audio for this chapter is still being prepared.",
     "audio_error": "Could not start the audio. Please try again.",
+    "audio_offline": "You are offline. Audio needs an internet connection.",
     "image_title": "Share as image",
     "pray_title": "Pray with this text",
     "pray_steps": {

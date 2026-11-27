@@ -2123,6 +2123,7 @@
     "audio_support": "Podporiť lectio.one",
     "audio_missing": "Audio k tejto kapitole ešte pripravujeme.",
     "audio_error": "Audio sa nepodarilo spustiť. Skúste to znova.",
+    "audio_offline": "Ste offline. Audio sa dá počúvať len s pripojením na internet.",
     "image_title": "Zdieľať ako obrázok",
     "pray_title": "Modliť sa s týmto textom",
     "pray_steps": {

@@ -269,6 +269,8 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
         _showAudioGift(res.status == BibleAudioStatus.needsLogin);
       case BibleAudioStatus.missing:
         _snack(tr('bible_module.audio_missing'));
+      case BibleAudioStatus.offline:
+        _snack(tr('bible_module.audio_offline'));
       case BibleAudioStatus.error:
         _snack(tr('bible_module.audio_error'));
     }

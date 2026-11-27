@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -24,7 +25,7 @@ class BibleDownload {
       total != null && total! > 0 ? (received / total!).clamp(0, 1) : null;
 }
 
-enum BibleAudioStatus { ok, needsLogin, supportersOnly, missing, error }
+enum BibleAudioStatus { ok, needsLogin, supportersOnly, missing, offline, error }
 
 class BibleAudioResult {
   final BibleAudioStatus status;
@@ -186,6 +187,10 @@ class BibleRepository extends ChangeNotifier {
 
   Future<void> saveLastPlace(BiblePlace place) async {
     _last = place;
+    // Úvod Biblie (karta „Pokračovať v čítaní“) je pod čítačkou v zásobníku —
+    // bez notifikácie by po návrate ukazoval starú kapitolu. Až po snímke,
+    // lebo sa volá aj z nastavenia strán v čítačke.
+    SchedulerBinding.instance.addPostFrameCallback((_) => notifyListeners());
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kLast, place.encode());
   }
@@ -402,6 +407,10 @@ class BibleRepository extends ChangeNotifier {
       }
     } catch (e) {
       appLogger.w('Bible audio: $e');
+      // Bez internetu (aj na simulátore, kde connectivity hlási „online“).
+      if (e is SocketException || e is TimeoutException || e is http.ClientException) {
+        return const BibleAudioResult(BibleAudioStatus.offline);
+      }
       return const BibleAudioResult(BibleAudioStatus.error);
     }
   }
