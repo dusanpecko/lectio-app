@@ -234,18 +234,8 @@ class _WordsearchGameState extends State<WordsearchGame> {
                     ),
                   ),
                 ),
-                if (_attempts > 0)
-                  Text(
-                    tr(
-                      'potulky.attempts',
-                      args: ['${math.min(_attempts, _maxAttempts)}'],
-                    ),
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: PotulkyColors.muted(context),
-                    ),
-                  ),
+                // Počítadlo pokusov zámerne nezobrazujeme — hra nie je test
+                // (milosrdný režim beží potichu v pozadí).
               ],
             )
           else
