@@ -2184,6 +2184,8 @@
     "guide": "your guide on the way",
     "watch_again": "Watch the video again",
     "demo_badge": "Preview",
+    "hint_general": "Look diagonally and from top to bottom, too.",
+    "next": "Next",
     "retry": "Try again"
   }
 }

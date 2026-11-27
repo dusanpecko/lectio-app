@@ -44,24 +44,47 @@ TextStyle hebrewStyle({double size = 22, Color? color, FontWeight? weight}) =>
 TextStyle potulkyBody(BuildContext c, {double size = 17}) =>
     TextStyle(fontSize: size, height: 1.6, color: HomeV2.textDark(c));
 
-class PotulkyCard extends StatelessWidget {
+/// Karta jedného kroku dňa — jediná veľká karta na pozadí appky.
+class PotulkyStepCard extends StatelessWidget {
   final Widget child;
-  final EdgeInsetsGeometry padding;
-  const PotulkyCard({
-    super.key,
-    required this.child,
-    this.padding = const EdgeInsets.all(AppSpacing.lg),
-  });
+  const PotulkyStepCard({super.key, required this.child});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: padding,
+      height: double.infinity,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.md,
+      ),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: HomeV2.card(context),
         borderRadius: BorderRadius.circular(HomeV2.radius),
         boxShadow: HomeV2.softShadow(context),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Podsekcia vnútri karty kroku — len jemný podklad, bez tieňa.
+class PotulkySection extends StatelessWidget {
+  final Widget child;
+  final Color? color;
+  const PotulkySection({super.key, required this.child, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color ?? PotulkyColors.tint(context),
+        borderRadius: BorderRadius.circular(HomeV2.radiusSm),
       ),
       child: child,
     );
@@ -504,10 +527,10 @@ class VerseStrip extends StatelessWidget {
     final earlier = day.letter.position - 1;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      // Vnútri karty kroku len jemný podklad (žiadna karta v karte).
       decoration: BoxDecoration(
-        color: HomeV2.card(context),
+        color: PotulkyColors.tint(context),
         borderRadius: BorderRadius.circular(HomeV2.radiusSm),
-        boxShadow: HomeV2.softShadowSm(context),
       ),
       child: Column(
         children: [
@@ -568,7 +591,7 @@ class VerseStrip extends StatelessWidget {
         height: 36,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: on ? PotulkyColors.gold : PotulkyColors.tint(context),
+          color: on ? PotulkyColors.gold : HomeV2.card(context),
           borderRadius: BorderRadius.circular(8),
           boxShadow: isFlash
               ? [
@@ -692,11 +715,8 @@ class LockedNextCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: HomeV2.card(context).withValues(alpha: 0.6),
+        color: PotulkyColors.tint(context),
         borderRadius: BorderRadius.circular(HomeV2.radiusSm),
-        border: Border.all(
-          color: HomeV2.textMuted(context).withValues(alpha: 0.18),
-        ),
       ),
       child: Row(
         children: [

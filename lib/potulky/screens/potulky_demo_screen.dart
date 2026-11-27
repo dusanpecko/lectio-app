@@ -16,9 +16,9 @@ import '../widgets/potulky_fullscreen_video.dart';
 import '../widgets/potulky_ui.dart';
 import '../widgets/wordsearch_game.dart';
 
-/// Potulky Bibliou — ukážkový deň (Abrahám), 8 krokov ako na webe
-/// `/potulky-bibliou/ukazka`: domov → uvítanie → hra → odomknutie → video →
-/// písmeno → reflexia → splnené. Len SK, obsah z `/api/public/potulky/demo`.
+/// Potulky Bibliou — ukážkový deň (Abrahám), 10 kariet: domov → uvítanie →
+/// hra → odomknutie → video → písmeno → zamyslenie → modlitba → výzva →
+/// splnené. Len SK, obsah z `/api/public/potulky/demo`.
 ///
 /// Celé Potulky sú NA LEŽATO (rozhodnutie Dušana): pri vstupe sa zamkne
 /// landscape, pri odchode sa vráti orientácia appky ([AppOrientation]).
@@ -29,7 +29,19 @@ class PotulkyDemoScreen extends StatefulWidget {
   State<PotulkyDemoScreen> createState() => _PotulkyDemoScreenState();
 }
 
-enum _Step { home, welcome, game, unlock, video, letter, reflection, done }
+/// Kroky dňa — každý je jedna karta; reflexia sú 3 samostatné karty.
+enum _Step {
+  home,
+  welcome,
+  game,
+  unlock,
+  video,
+  letter,
+  catechesis,
+  oratio,
+  actio,
+  done,
+}
 
 class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
   final _service = PotulkyService.instance;
@@ -140,17 +152,34 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
                                   AppSpacing.lg,
                                   0,
                                   AppSpacing.lg,
-                                  AppSpacing.sm,
+                                  AppSpacing.md,
                                 ),
+                                // Výmena kariet: nová prichádza sprava,
+                                // jemne sa zväčší a zosvetlí.
                                 child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 280),
+                                  duration: const Duration(milliseconds: 360),
                                   switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  layoutBuilder: (current, previous) =>
+                                      Stack(children: [...previous, ?current]),
                                   transitionBuilder: (child, anim) =>
                                       FadeTransition(
                                         opacity: anim,
-                                        child: child,
+                                        child: SlideTransition(
+                                          position: Tween(
+                                            begin: const Offset(0.06, 0),
+                                            end: Offset.zero,
+                                          ).animate(anim),
+                                          child: ScaleTransition(
+                                            scale: Tween(
+                                              begin: 0.96,
+                                              end: 1.0,
+                                            ).animate(anim),
+                                            child: child,
+                                          ),
+                                        ),
                                       ),
-                                  child: KeyedSubtree(
+                                  child: PotulkyStepCard(
                                     key: ValueKey(_step),
                                     child: _stepView(day),
                                   ),
@@ -322,9 +351,13 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
       case _Step.video:
         return _VideoStep(day: day, onNext: () => _go(_Step.letter));
       case _Step.letter:
-        return _LetterStep(day: day, onNext: () => _go(_Step.reflection));
-      case _Step.reflection:
-        return _ReflectionStep(day: day, onNext: () => _go(_Step.done));
+        return _LetterStep(day: day, onNext: () => _go(_Step.catechesis));
+      case _Step.catechesis:
+        return _CatechesisStep(day: day, onNext: () => _go(_Step.oratio));
+      case _Step.oratio:
+        return _OratioStep(day: day, onNext: () => _go(_Step.actio));
+      case _Step.actio:
+        return _ActioStep(day: day, onNext: () => _go(_Step.done));
       case _Step.done:
         return _DoneStep(
           day: day,
@@ -376,7 +409,7 @@ class _HomeStep extends StatelessWidget {
       right: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PotulkyCard(
+          PotulkySection(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -494,30 +527,28 @@ class _WelcomeStep extends StatelessWidget {
           ),
         ],
       ),
-      right: PotulkyCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DominikBubble(
-              text: day.welcomeText,
-              showAvatar: false,
-              trailing: day.welcomeAudioUrl == null
-                  ? null
-                  : PotulkyAudioButton(
-                      id: 'potulky-demo-welcome',
-                      url: day.welcomeAudioUrl!,
-                      title: 'Dominik · ${day.name}',
-                      autoplay: true,
-                    ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            PotulkyButton(
-              label: tr('potulky.start_activity'),
-              icon: Icons.extension_rounded,
-              onPressed: onNext,
-            ),
-          ],
-        ),
+      right: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DominikBubble(
+            text: day.welcomeText,
+            showAvatar: false,
+            trailing: day.welcomeAudioUrl == null
+                ? null
+                : PotulkyAudioButton(
+                    id: 'potulky-demo-welcome',
+                    url: day.welcomeAudioUrl!,
+                    title: 'Dominik · ${day.name}',
+                    autoplay: true,
+                  ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          PotulkyButton(
+            label: tr('potulky.start_activity'),
+            icon: Icons.extension_rounded,
+            onPressed: onNext,
+          ),
+        ],
       ),
     );
   }
@@ -805,44 +836,42 @@ class _LetterStepState extends State<_LetterStep> {
       right: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PotulkyCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  l.positionText,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l.positionText,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: HomeV2.textDark(context),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: PotulkyColors.tint(context),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  l.funfact,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    height: 1.5,
                     color: HomeV2.textDark(context),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: PotulkyColors.tint(context),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    l.funfact,
-                    style: TextStyle(
-                      fontSize: 15,
-                      height: 1.5,
-                      color: HomeV2.textDark(context),
-                    ),
-                  ),
+              ),
+              if (!_added) ...[
+                const SizedBox(height: AppSpacing.md),
+                PotulkyButton(
+                  label: tr('potulky.add_to_verse'),
+                  icon: Icons.add_rounded,
+                  onPressed: _add,
                 ),
-                if (!_added) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  PotulkyButton(
-                    label: tr('potulky.add_to_verse'),
-                    icon: Icons.add_rounded,
-                    onPressed: _add,
-                  ),
-                ],
               ],
-            ),
+            ],
           ),
           const SizedBox(height: AppSpacing.md),
           VerseStrip(
@@ -856,57 +885,171 @@ class _LetterStepState extends State<_LetterStep> {
   }
 }
 
-/* ───────────────────────── 7 · reflexia ───────────────────────── */
+/* ──────────────── 7–9 · zamyslenie, modlitba, výzva ──────────────── */
 
-class _ReflectionStep extends StatefulWidget {
-  final PotulkyDay day;
+/// Karta jednej časti reflexie: video vľavo, text vpravo + tlačidlo Ďalej.
+class _ReflectionCard extends StatelessWidget {
+  final int n;
+  final ReflectionPart part;
+  final List<Widget> body;
+  final String buttonLabel;
+  final IconData buttonIcon;
   final VoidCallback onNext;
-  const _ReflectionStep({required this.day, required this.onNext});
+  const _ReflectionCard({
+    required this.n,
+    required this.part,
+    required this.body,
+    required this.buttonLabel,
+    required this.buttonIcon,
+    required this.onNext,
+  });
 
   @override
-  State<_ReflectionStep> createState() => _ReflectionStepState();
+  Widget build(BuildContext context) {
+    return TwoPane(
+      leftFlex: 2,
+      rightFlex: 3,
+      left: PotulkyVideoSlot(url: part.videoUrl, label: part.videoLabel),
+      right: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: HomeV2.primary,
+                ),
+                child: Text(
+                  '$n/3',
+                  textScaler: TextScaler.noScaling,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: SectionLabel(part.title)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ...body,
+          const SizedBox(height: AppSpacing.md),
+          PotulkyButton(
+            label: buttonLabel,
+            icon: buttonIcon,
+            onPressed: onNext,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _ReflectionStepState extends State<_ReflectionStep> {
-  bool _parentOpen = false;
+class _CatechesisStep extends StatelessWidget {
+  final PotulkyDay day;
+  final VoidCallback onNext;
+  const _CatechesisStep({required this.day, required this.onNext});
 
-  Widget _title(int n, String text) => Row(
-    children: [
-      Container(
-        width: 30,
-        height: 30,
-        alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          color: HomeV2.primary,
-        ),
-        child: Text(
-          '$n',
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
+  @override
+  Widget build(BuildContext context) {
+    return _ReflectionCard(
+      n: 1,
+      part: day.catechesis,
+      buttonLabel: tr('potulky.next'),
+      buttonIcon: Icons.arrow_forward_rounded,
+      onNext: onNext,
+      body: [
+        for (final p in day.catechesisText.split(RegExp(r'\n\n+')))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(p, style: potulkyBody(context)),
+          ),
+      ],
+    );
+  }
+}
+
+class _OratioStep extends StatelessWidget {
+  final PotulkyDay day;
+  final VoidCallback onNext;
+  const _OratioStep({required this.day, required this.onNext});
+
+  @override
+  Widget build(BuildContext context) {
+    return _ReflectionCard(
+      n: 2,
+      part: day.oratio,
+      buttonLabel: tr('potulky.next'),
+      buttonIcon: Icons.arrow_forward_rounded,
+      onNext: onNext,
+      body: [
+        PotulkySection(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                day.fixedPrayer,
+                style: HomeV2.serifQuote(
+                  context,
+                  size: 21,
+                  color: HomeV2.textDark(context),
+                ),
+              ),
+              if (day.oratioAudioUrl != null) ...[
+                const SizedBox(height: 8),
+                PotulkyAudioButton(
+                  id: 'potulky-demo-oratio',
+                  url: day.oratioAudioUrl!,
+                  title: '${day.oratio.title} · ${day.name}',
+                ),
+              ],
+            ],
           ),
         ),
-      ),
-      const SizedBox(width: 12),
-      Expanded(child: SectionLabel(text)),
-    ],
-  );
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.chat_bubble_outline_rounded,
+              size: 20,
+              color: HomeV2.iconAccent(context),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(day.openPrompt, style: potulkyBody(context))),
+          ],
+        ),
+      ],
+    );
+  }
+}
 
-  Widget _box(
-    BuildContext context, {
+class _ActioStep extends StatefulWidget {
+  final PotulkyDay day;
+  final VoidCallback onNext;
+  const _ActioStep({required this.day, required this.onNext});
+
+  @override
+  State<_ActioStep> createState() => _ActioStepState();
+}
+
+class _ActioStepState extends State<_ActioStep> {
+  bool _parentOpen = false;
+
+  Widget _box({
     required String label,
     required String text,
     required Color bg,
     required Color fg,
     required IconData icon,
-  }) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: bg,
-      borderRadius: BorderRadius.circular(16),
-    ),
+  }) => PotulkySection(
+    color: bg,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -918,174 +1061,43 @@ class _ReflectionStepState extends State<_ReflectionStep> {
           ],
         ),
         const SizedBox(height: 6),
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: 16,
-            height: 1.5,
-            color: HomeV2.textDark(context),
-          ),
-        ),
+        Text(text, style: potulkyBody(context, size: 16)),
       ],
     ),
   );
 
-  /// Jedna časť reflexie: na ležato video vľavo, text vpravo.
-  Widget _section(
-    BuildContext context, {
-    required int n,
-    required ReflectionPart part,
-    required List<Widget> body,
-  }) {
-    final video = PotulkyVideoSlot(url: part.videoUrl, label: part.videoLabel);
-    return PotulkyCard(
-      child: LayoutBuilder(
-        builder: (ctx, box) {
-          final text = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _title(n, part.title),
-              const SizedBox(height: AppSpacing.md),
-              ...body,
-            ],
-          );
-          if (box.maxWidth < TwoPane.minTwoPaneWidth) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                video,
-                const SizedBox(height: AppSpacing.md),
-                text,
-              ],
-            );
-          }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(width: box.maxWidth * 0.4, child: video),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(child: text),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final d = widget.day;
-    final body = TextStyle(
-      fontSize: 17,
-      height: 1.6,
-      color: HomeV2.textDark(context),
-    );
-    return ListView(
-      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-      children: [
-        _section(
-          context,
-          n: 1,
-          part: d.catechesis,
-          body: [
-            for (final p in d.catechesisText.split(RegExp(r'\n\n+')))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(p, style: body),
-              ),
-          ],
+    return _ReflectionCard(
+      n: 3,
+      part: d.actio,
+      buttonLabel: tr('potulky.done_button'),
+      buttonIcon: Icons.check_rounded,
+      onNext: widget.onNext,
+      body: [
+        _box(
+          label: tr('potulky.question'),
+          text: d.actioQuestion,
+          bg: PotulkyColors.tint(context),
+          fg: HomeV2.iconAccent(context),
+          icon: Icons.forum_rounded,
         ),
-        const SizedBox(height: AppSpacing.md),
-        _section(
-          context,
-          n: 2,
-          part: d.oratio,
-          body: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: PotulkyColors.tint(context),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    d.fixedPrayer,
-                    style: HomeV2.serifQuote(
-                      context,
-                      size: 21,
-                      color: HomeV2.textDark(context),
-                    ),
-                  ),
-                  if (d.oratioAudioUrl != null) ...[
-                    const SizedBox(height: 8),
-                    PotulkyAudioButton(
-                      id: 'potulky-demo-oratio',
-                      url: d.oratioAudioUrl!,
-                      title: '${d.oratio.title} · ${d.name}',
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.chat_bubble_outline_rounded,
-                  size: 20,
-                  color: HomeV2.iconAccent(context),
-                ),
-                const SizedBox(width: 10),
-                Expanded(child: Text(d.openPrompt, style: body)),
-              ],
-            ),
-          ],
+        const SizedBox(height: 10),
+        _box(
+          label: tr('potulky.deed'),
+          text: d.actioDeed,
+          bg: PotulkyColors.successSoft(context),
+          fg: PotulkyColors.successText(context),
+          icon: Icons.volunteer_activism_rounded,
         ),
-        const SizedBox(height: AppSpacing.md),
-        _section(
-          context,
-          n: 3,
-          part: d.actio,
-          body: [
-            _box(
-              context,
-              label: tr('potulky.question'),
-              text: d.actioQuestion,
-              bg: PotulkyColors.tint(context),
-              fg: HomeV2.iconAccent(context),
-              icon: Icons.forum_rounded,
-            ),
-            const SizedBox(height: 10),
-            _box(
-              context,
-              label: tr('potulky.deed'),
-              text: d.actioDeed,
-              bg: PotulkyColors.successSoft(context),
-              fg: PotulkyColors.successText(context),
-              icon: Icons.volunteer_activism_rounded,
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: 10),
         _parentLectio(d),
-        const SizedBox(height: AppSpacing.lg),
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: PotulkyButton(
-              label: tr('potulky.done_button'),
-              icon: Icons.check_rounded,
-              onPressed: widget.onNext,
-            ),
-          ),
-        ),
       ],
     );
   }
 
+  /// „Pre rodiča: dnešné Lectio“ — súčasť karty Výzva, rozbaľovacie.
   Widget _parentLectio(PotulkyDay d) {
     TextSpan line(String k, String v) => TextSpan(
       children: [
@@ -1101,17 +1113,18 @@ class _ReflectionStepState extends State<_ReflectionStep> {
     );
     return Container(
       decoration: BoxDecoration(
-        color: HomeV2.card(context),
-        borderRadius: BorderRadius.circular(HomeV2.radius),
-        boxShadow: HomeV2.softShadowSm(context),
+        borderRadius: BorderRadius.circular(HomeV2.radiusSm),
+        border: Border.all(
+          color: HomeV2.textMuted(context).withValues(alpha: 0.2),
+        ),
       ),
       child: Column(
         children: [
           InkWell(
-            borderRadius: BorderRadius.circular(HomeV2.radius),
+            borderRadius: BorderRadius.circular(HomeV2.radiusSm),
             onTap: () => setState(() => _parentOpen = !_parentOpen),
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
+              padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
                   Icon(
@@ -1148,12 +1161,7 @@ class _ReflectionStepState extends State<_ReflectionStep> {
                 : CrossFadeState.showFirst,
             firstChild: const SizedBox(width: double.infinity),
             secondChild: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.md,
-              ),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
               child: Text.rich(
                 TextSpan(
                   style: TextStyle(
@@ -1199,44 +1207,42 @@ class _DoneStep extends StatelessWidget {
       left: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PotulkyCard(
-            child: Column(
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: PotulkyColors.success,
-                  ),
-                  child: const Icon(
-                    Icons.check_rounded,
-                    color: Colors.white,
-                    size: 38,
-                  ),
+          Column(
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: PotulkyColors.success,
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  tr('potulky.done_title'),
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: PotulkyColors.successText(context),
-                    letterSpacing: 0.6,
-                  ),
+                child: const Icon(
+                  Icons.check_rounded,
+                  color: Colors.white,
+                  size: 38,
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  day.doneSummary,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.5,
-                    color: HomeV2.textDark(context),
-                  ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                tr('potulky.done_title'),
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: PotulkyColors.successText(context),
+                  letterSpacing: 0.6,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                day.doneSummary,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 16,
+                  height: 1.5,
+                  color: HomeV2.textDark(context),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.md),
           VerseStrip(day: day, revealed: {day.letter.position}),
@@ -1245,20 +1251,18 @@ class _DoneStep extends StatelessWidget {
       right: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PotulkyCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                DominikBubble(text: day.doneFarewell),
-                const SizedBox(height: AppSpacing.md),
-                PotulkyButton(
-                  label: tr('potulky.close').toUpperCase(),
-                  icon: Icons.close_rounded,
-                  outlined: true,
-                  onPressed: onClose,
-                ),
-              ],
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DominikBubble(text: day.doneFarewell),
+              const SizedBox(height: AppSpacing.md),
+              PotulkyButton(
+                label: tr('potulky.close').toUpperCase(),
+                icon: Icons.close_rounded,
+                outlined: true,
+                onPressed: onClose,
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.md),
           LockedNextCard(title: '${day.nextName} — ${day.nextTheme}'),
@@ -1277,13 +1281,7 @@ class _SupportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(HomeV2.radius),
-        color: HomeV2.card(context),
-        boxShadow: HomeV2.softShadowSm(context),
-      ),
+    return PotulkySection(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

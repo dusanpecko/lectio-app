@@ -41,7 +41,11 @@ class _WordsearchGameState extends State<WordsearchGame> {
 
   WordsearchConfig get _cfg => widget.config;
   bool get _targetFound => _found.contains(_cfg.targetWord);
-  bool get _done => _targetFound || _mercy;
+  bool get _allFound => _found.length >= _cfg.words.length;
+
+  /// Hra sa dokončí až po nájdení VŠETKÝCH slov (alebo milosrdne po 5 zlých
+  /// pokusoch). Cieľové slovo nájdené skôr je len zlaté zvýraznenie.
+  bool get _done => _allFound || _mercy;
 
   late final Map<String, List<_Cell>> _placementCells = {
     for (final p in _cfg.placements) p.word: p.cells,
@@ -83,7 +87,7 @@ class _WordsearchGameState extends State<WordsearchGame> {
       if (hit != null && !_found.contains(hit.word)) {
         _found.add(hit.word);
         HapticFeedback.mediumImpact();
-        _message = hit.word == _cfg.targetWord
+        _message = _allFound
             ? _cfg.targetFoundText
             : _cfg.foundText.replaceAll(
                 '{n}',
@@ -175,14 +179,19 @@ class _WordsearchGameState extends State<WordsearchGame> {
 
   @override
   Widget build(BuildContext context) {
-    final hint = _done
-        ? null
-        : _attempts >= 4 && _cfg.hints.length > 1
-        ? _cfg.hints[1]
-        : _attempts >= 3 && _cfg.hints.isNotEmpty
-        ? _cfg.hints[0]
-        : null;
-    final panel = PotulkyCard(
+    // Nápovedy z configu sú o cieľovom slove; ak je už nájdené, všeobecná.
+    final String? hint;
+    if (_done || _attempts < 3) {
+      hint = null;
+    } else if (_targetFound) {
+      hint = tr('potulky.hint_general');
+    } else if (_attempts >= 4 && _cfg.hints.length > 1) {
+      hint = _cfg.hints[1];
+    } else {
+      hint = _cfg.hints.isNotEmpty ? _cfg.hints[0] : null;
+    }
+    final panel = Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -258,29 +267,18 @@ class _WordsearchGameState extends State<WordsearchGame> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                PotulkyCard(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  child: _grid(context, math.min(box.maxWidth - 16, 420)),
-                ),
+                Center(child: _grid(context, math.min(box.maxWidth, 420))),
                 const SizedBox(height: AppSpacing.md),
                 panel,
               ],
             ),
           );
         }
-        const pad = AppSpacing.sm;
         final side = math.min(box.maxHeight, box.maxWidth * 0.55);
         return Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SizedBox(
-              width: side,
-              height: side,
-              child: PotulkyCard(
-                padding: const EdgeInsets.all(pad),
-                child: _grid(context, side - 2 * pad),
-              ),
-            ),
+            SizedBox(width: side, height: side, child: _grid(context, side)),
             const SizedBox(width: AppSpacing.lg),
             Expanded(child: ScrollCentered(child: panel)),
           ],
