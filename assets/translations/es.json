@@ -1565,6 +1565,8 @@
     "title": "Novedades",
     "subtitle": "Mira las novedades de esta versión.",
     "continue": "Continuar",
+    "feat_audio_fix_title": "Reproducción más fiable",
+    "feat_audio_fix_desc": "Cuando termina el audio de la lectio, cualquier paso vuelve a sonar con el primer toque.",
     "feat_advent_title": "Vive el Adviento con lectio.one",
     "feat_advent_desc": "Desde el primer domingo de Adviento, el 29 de noviembre, cada lectio empieza con una oración al Espíritu Santo y una súplica por lo que hoy viven la Iglesia y el mundo. Cada día rezamos juntos por algo actual.",
     "feat_advent_voices_title": "Nuevas voces de la lectio",
@@ -1583,7 +1585,7 @@
     "feat_quick_actions_desc": "Mantén pulsado el icono de la app para ir directamente a la lectio de hoy, al audio o a añadir una intención.",
     "feat_share_app_title": "Compartir la aplicación",
     "feat_share_app_desc": "Invita a rezar a alguien cercano: eliges el texto de la invitación y la envías como siempre.",
-    "prev_section": "Versión 11.2.4"
+    "prev_section": "Versión 11.2.6"
   },
   "app_update": {
     "force_title": "Actualización necesaria",

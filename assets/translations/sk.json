@@ -1565,6 +1565,12 @@
     "title": "Čo je nové",
     "subtitle": "Pozrite si novinky v tejto verzii aplikácie.",
     "continue": "Pokračovať",
+    "feat_bible_title": "Biblia v aplikácii – vianočný darček",
+    "feat_bible_desc": "Celé Sväté písmo v troch slovenských prekladoch, aj bez internetu. Hľadajte, ukladajte si verše, zdieľajte ich ako obrázok a modlite sa s textom. Úryvok dnešného lectia otvoríte jedným ťuknutím.",
+    "feat_bible_audio_title": "Písmo, ktoré vám číta hlas",
+    "feat_bible_audio_desc": "Podporovatelia si môžu kapitoly Biblie aj vypočuť – čítaný verš sa zvýrazňuje a text ide za hlasom. Ďakujeme, že nás podporujete.",
+    "feat_audio_fix_title": "Spoľahlivejšie prehrávanie",
+    "feat_audio_fix_desc": "Po dohraní lectia sa každý krok dá znova spustiť hneď na prvé ťuknutie.",
     "feat_advent_title": "Prežite Advent s lectio.one",
     "feat_advent_desc": "Od 1. adventnej nedele 29. novembra začína každé lectio modlitbou k Duchu Svätému a prosbou za to, čím práve žije Cirkev a svet. Každý deň sa spolu modlíme za niečo aktuálne.",
     "feat_advent_voices_title": "Nové hlasy lectia",
@@ -1583,7 +1589,7 @@
     "feat_quick_actions_desc": "Podržte ikonu aplikácie a skočte rovno na dnešné lectio, na audio alebo na pridanie úmyslu.",
     "feat_share_app_title": "Zdieľanie aplikácie",
     "feat_share_app_desc": "Pozvite k modlitbe niekoho blízkeho — vyberiete si znenie pozvánky a odošlete ju, ako ste zvyknutí.",
-    "prev_section": "Verzia 11.2.4"
+    "prev_section": "Verzia 11.2.6"
   },
   "app_update": {
     "force_title": "Vyžaduje sa aktualizácia",

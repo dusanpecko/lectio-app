@@ -1565,6 +1565,8 @@
     "title": "Quoi de neuf",
     "subtitle": "Découvrez les nouveautés de cette version.",
     "continue": "Continuer",
+    "feat_audio_fix_title": "Lecture audio plus fiable",
+    "feat_audio_fix_desc": "Une fois la lectio terminée, chaque étape se relance dès le premier toucher.",
     "feat_advent_title": "Vivez l’Avent avec lectio.one",
     "feat_advent_desc": "Dès le premier dimanche de l’Avent, le 29 novembre, chaque lectio s’ouvre par une prière à l’Esprit Saint et une supplication pour ce que vivent aujourd’hui l’Église et le monde. Chaque jour, nous prions ensemble pour une intention actuelle.",
     "feat_advent_voices_title": "De nouvelles voix pour la lectio",
@@ -1583,7 +1585,7 @@
     "feat_quick_actions_desc": "Appuyez longuement sur l'icône de l'application pour accéder directement à la lectio du jour, à l'audio ou à l'ajout d'une intention.",
     "feat_share_app_title": "Partager l'application",
     "feat_share_app_desc": "Invitez un proche à prier : vous choisissez le texte de l'invitation et vous l'envoyez comme d'habitude.",
-    "prev_section": "Version 11.2.4"
+    "prev_section": "Version 11.2.6"
   },
   "app_update": {
     "force_title": "Mise à jour requise",

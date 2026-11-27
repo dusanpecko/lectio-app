@@ -19,28 +19,24 @@ class OnboardingUpdateScreen extends StatefulWidget {
 }
 
 class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
-  // Novinky AKTUÁLNEJ verzie (v11.2.6 — Advent 2026 + to, čo 11.2.5 nestihla
-  // vydať) — pri ďalšom update uprav (staré presuň pod oddeľovač do
+  // Novinky AKTUÁLNEJ verzie (v11.3 — Vianoce 2026, darček: Biblia v SK)
+  // — pri ďalšom update uprav (staré presuň pod oddeľovač do
   // [_featuresPrev], alebo ich vymeň úplne). Nezabudni zvýšiť
   // `kCurrentOnboardingVersion` v main.dart, inak sa obrazovka nikomu neukáže.
   static const _featuresNew = [
-    (icon: Icons.local_fire_department_rounded, key: 'advent'),
-    (icon: Icons.record_voice_over_rounded, key: 'advent_voices'), // všetky jazyky (od Adventu 2026)
-    (icon: Icons.bookmark_add_rounded, key: 'save_word'),
-    (icon: Icons.translate_rounded, key: 'intention_translate'),
-    (icon: Icons.edit_note_rounded, key: 'notes_autosave'),
+    (icon: Icons.menu_book_rounded, key: 'bible'), // len SK
+    (icon: Icons.headphones_rounded, key: 'bible_audio'), // len SK
+    (icon: Icons.play_circle_rounded, key: 'audio_fix'),
   ];
 
-  // Novinky predchádzajúcej verzie (v11.2.4) — pod oddeľovačom.
+  // Novinky predchádzajúcej verzie (v11.2.6 — Advent 2026) — pod oddeľovačom.
   static const _featuresPrev = [
-    (icon: Icons.wb_twilight_rounded, key: 'reminder'),
-    (icon: Icons.flag_rounded, key: 'report_error'),
-    (icon: Icons.touch_app_rounded, key: 'quick_actions'),
-    (icon: Icons.ios_share_rounded, key: 'share_app'),
+    (icon: Icons.local_fire_department_rounded, key: 'advent'),
+    (icon: Icons.record_voice_over_rounded, key: 'advent_voices'),
   ];
 
   bool _showFeature(String key) =>
-      !{'eshop', 'cod'}.contains(key) || context.locale.languageCode == 'sk';
+      !{'eshop', 'cod', 'bible', 'bible_audio'}.contains(key) || context.locale.languageCode == 'sk';
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +103,7 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
                           ),
                           const SizedBox(height: AppSpacing.xl),
 
-                          // Novinky aktuálnej verzie (v11.2.6)
+                          // Novinky aktuálnej verzie (v11.3)
                           ..._featuresNew.where((f) => _showFeature(f.key)).map(
                                 (f) => _FeatureCard(
                                   icon: f.icon,
