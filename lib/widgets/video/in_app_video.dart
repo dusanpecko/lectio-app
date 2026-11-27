@@ -29,14 +29,27 @@ class VideoSource {
   final VideoKind kind;
   final String url;
   final String? id;
-  const VideoSource({required this.kind, required this.url, this.id});
+
+  /// Vimeo „neverejné“ video (len s odkazom): tajný kód z URL
+  /// (`vimeo.com/123/abc123` alebo `?h=abc123`) — bez neho embed nehrá.
+  final String? hash;
+  const VideoSource({
+    required this.kind,
+    required this.url,
+    this.id,
+    this.hash,
+  });
 
   static final _youtube = RegExp(
     r'(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/|live/|v/))([A-Za-z0-9_-]{11})',
     caseSensitive: false,
   );
   static final _vimeo = RegExp(
-    r'vimeo\.com/(?:video/|channels/[^/]+/|groups/[^/]+/videos/)?(\d+)',
+    r'vimeo\.com/(?:video/|channels/[^/]+/|groups/[^/]+/videos/)?(\d+)(?:/([0-9a-f]{6,}))?',
+    caseSensitive: false,
+  );
+  static final _vimeoHashParam = RegExp(
+    r'[?&]h=([0-9a-f]{6,})',
     caseSensitive: false,
   );
   // Google Drive — súbor zdieľaný odkazom („ktokoľvek s odkazom"). Podporené
@@ -45,20 +58,34 @@ class VideoSource {
     r'(?:drive|docs)\.google\.com/(?:file/d/|open\?id=|uc\?(?:.*&)?id=)([A-Za-z0-9_-]{10,})',
     caseSensitive: false,
   );
-  static final _file = RegExp(r'\.(mp4|m4v|mov|webm|m3u8)(\?|$)', caseSensitive: false);
+  static final _file = RegExp(
+    r'\.(mp4|m4v|mov|webm|m3u8)(\?|$)',
+    caseSensitive: false,
+  );
 
   factory VideoSource.parse(String raw) {
     final url = raw.trim();
     if (url.isEmpty) return VideoSource(kind: VideoKind.unknown, url: url);
 
     final yt = _youtube.firstMatch(url);
-    if (yt != null) return VideoSource(kind: VideoKind.youtube, url: url, id: yt.group(1));
+    if (yt != null) {
+      return VideoSource(kind: VideoKind.youtube, url: url, id: yt.group(1));
+    }
 
     final vm = _vimeo.firstMatch(url);
-    if (vm != null) return VideoSource(kind: VideoKind.vimeo, url: url, id: vm.group(1));
+    if (vm != null) {
+      return VideoSource(
+        kind: VideoKind.vimeo,
+        url: url,
+        id: vm.group(1),
+        hash: vm.group(2) ?? _vimeoHashParam.firstMatch(url)?.group(1),
+      );
+    }
 
     final gd = _gdrive.firstMatch(url);
-    if (gd != null) return VideoSource(kind: VideoKind.gdrive, url: url, id: gd.group(1));
+    if (gd != null) {
+      return VideoSource(kind: VideoKind.gdrive, url: url, id: gd.group(1));
+    }
 
     if (_file.hasMatch(url)) return VideoSource(kind: VideoKind.file, url: url);
     return VideoSource(kind: VideoKind.unknown, url: url);
@@ -73,7 +100,8 @@ class VideoSource {
         return 'https://www.youtube-nocookie.com/embed/$id'
             '?playsinline=1&rel=0&modestbranding=1&autoplay=1';
       case VideoKind.vimeo:
-        return 'https://player.vimeo.com/video/$id?autoplay=1&playsinline=1&dnt=1';
+        return 'https://player.vimeo.com/video/$id?autoplay=1&playsinline=1&dnt=1'
+            '${hash != null ? '&h=$hash' : ''}';
       case VideoKind.gdrive:
         // Drive preview player — bez reklám. Súbor musí byť zdieľaný odkazom.
         return 'https://drive.google.com/file/d/$id/preview';
@@ -98,13 +126,16 @@ class VideoSource {
   }
 
   bool get isEmbed =>
-      kind == VideoKind.youtube || kind == VideoKind.vimeo || kind == VideoKind.gdrive;
+      kind == VideoKind.youtube ||
+      kind == VideoKind.vimeo ||
+      kind == VideoKind.gdrive;
 
   /// Stránka s embedom v `<iframe>`. Embed URL sa NESMIE načítať priamo ako
   /// hlavný dokument — YouTube vtedy odmietne prehrávanie (chyba 153: chýbajúci
   /// / neplatný Referer). Preto ho vložíme do iframe na našej origin
   /// ([kEmbedBaseUrl]), presne ako to robí oficiálny YouTube IFrame player.
-  String get iframeHtml => '''
+  String get iframeHtml =>
+      '''
 <!DOCTYPE html>
 <html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -195,19 +226,24 @@ class _InAppVideoState extends State<InAppVideo> {
       final c = WebViewController.fromPlatformCreationParams(params)
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(Colors.black)
-        ..setNavigationDelegate(NavigationDelegate(
-          onWebResourceError: (e) {
-            // Chyby podrámov (reklamy, tracking) prehrávanie nelámu — hlásime
-            // len zlyhanie hlavného dokumentu.
-            if (e.isForMainFrame ?? true) {
-              appLogger.w('InAppVideo: embed zlyhal (${e.errorCode}) ${e.description}');
-              if (mounted) setState(() => _failed = true);
-            }
-          },
-        ));
+        ..setNavigationDelegate(
+          NavigationDelegate(
+            onWebResourceError: (e) {
+              // Chyby podrámov (reklamy, tracking) prehrávanie nelámu — hlásime
+              // len zlyhanie hlavného dokumentu.
+              if (e.isForMainFrame ?? true) {
+                appLogger.w(
+                  'InAppVideo: embed zlyhal (${e.errorCode}) ${e.description}',
+                );
+                if (mounted) setState(() => _failed = true);
+              }
+            },
+          ),
+        );
 
       if (c.platform is AndroidWebViewController) {
-        (c.platform as AndroidWebViewController).setMediaPlaybackRequiresUserGesture(false);
+        (c.platform as AndroidWebViewController)
+            .setMediaPlaybackRequiresUserGesture(false);
       }
       // Nie loadRequest(embedUrl) — viď [VideoSource.iframeHtml] (YouTube 153).
       c.loadHtmlString(_src.iframeHtml, baseUrl: kEmbedBaseUrl);
@@ -261,7 +297,9 @@ class _InAppVideoState extends State<InAppVideo> {
             else
               const ColoredBox(
                 color: Colors.black,
-                child: Center(child: CircularProgressIndicator(color: Colors.white70)),
+                child: Center(
+                  child: CircularProgressIndicator(color: Colors.white70),
+                ),
               ),
 
             // Záloha pre prípad, že autor zakázal embedovanie — vtedy YouTube
@@ -283,14 +321,19 @@ class _InAppVideoState extends State<InAppVideo> {
     final thumb = _src.thumbnailUrl;
     return Semantics(
       button: true,
-      label: '${tr('video_play')}${widget.title != null ? ' — ${widget.title}' : ''}',
+      label:
+          '${tr('video_play')}${widget.title != null ? ' — ${widget.title}' : ''}',
       child: GestureDetector(
         onTap: _start,
         child: Stack(
           fit: StackFit.expand,
           children: [
             if (thumb != null)
-              Image.network(thumb, fit: BoxFit.cover, errorBuilder: (_, _, _) => _fallbackBg())
+              Image.network(
+                thumb,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _fallbackBg(),
+              )
             else
               _fallbackBg(),
             const DecoratedBox(
@@ -305,13 +348,23 @@ class _InAppVideoState extends State<InAppVideo> {
             ),
             Center(
               child: Container(
-                width: 62, height: 62,
+                width: 62,
+                height: 62,
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.92),
                   shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 14)],
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.3),
+                      blurRadius: 14,
+                    ),
+                  ],
                 ),
-                child: Icon(Icons.play_arrow_rounded, color: widget.accent, size: 38),
+                child: Icon(
+                  Icons.play_arrow_rounded,
+                  color: widget.accent,
+                  size: 38,
+                ),
               ),
             ),
             if (widget.title != null && widget.title!.trim().isNotEmpty)
@@ -356,13 +409,23 @@ class _InAppVideoState extends State<InAppVideo> {
           if (!c.value.isPlaying)
             Center(
               child: Container(
-                width: 56, height: 56,
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.9), shape: BoxShape.circle),
-                child: Icon(Icons.play_arrow_rounded, color: widget.accent, size: 34),
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.9),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.play_arrow_rounded,
+                  color: widget.accent,
+                  size: 34,
+                ),
               ),
             ),
           Positioned(
-            left: 0, right: 0, bottom: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
             child: VideoProgressIndicator(
               c,
               allowScrubbing: true,
@@ -388,11 +451,17 @@ class _InAppVideoState extends State<InAppVideo> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.videocam_off_rounded, color: Colors.white54, size: 30),
+              const Icon(
+                Icons.videocam_off_rounded,
+                color: Colors.white54,
+                size: 30,
+              ),
               const SizedBox(height: AppSpacing.sm),
-              Text(tr('video_load_failed'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13)),
+              Text(
+                tr('video_load_failed'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
+              ),
               const SizedBox(height: AppSpacing.md),
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: widget.accent),
@@ -408,14 +477,14 @@ class _InAppVideoState extends State<InAppVideo> {
   }
 
   Widget _fallbackBg() => DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [widget.accent.withValues(alpha: 0.85), widget.accent],
-          ),
-        ),
-      );
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [widget.accent.withValues(alpha: 0.85), widget.accent],
+      ),
+    ),
+  );
 
   Widget _ghostButton(String tooltip, VoidCallback onTap) {
     return Tooltip(
@@ -427,8 +496,13 @@ class _InAppVideoState extends State<InAppVideo> {
           customBorder: const CircleBorder(),
           onTap: onTap,
           child: const SizedBox(
-            width: 34, height: 34,
-            child: Icon(Icons.open_in_new_rounded, color: Colors.white70, size: 17),
+            width: 34,
+            height: 34,
+            child: Icon(
+              Icons.open_in_new_rounded,
+              color: Colors.white70,
+              size: 17,
+            ),
           ),
         ),
       ),
