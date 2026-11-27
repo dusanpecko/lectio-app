@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../bible/widgets/bible_hero.dart';
+import '../../bible/widgets/bible_pill.dart';
 import '../../screens/donation_screen.dart';
 import '../../shared/app_orientation.dart';
 import '../../shared/app_spacing.dart';
@@ -103,12 +104,25 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
         if (didPop) AppOrientation.lockDefault();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        value: HomeV2.isDark(context)
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
         child: Scaffold(
-          backgroundColor: PotulkyColors.navy,
+          backgroundColor: HomeV2.background(context),
+          // Jemný prechod hore ako BibleHero (bez veľkého hero — sme na ležato).
           body: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: PotulkyColors.backgroundGradient,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0, 0.45],
+                colors: [
+                  HomeV2.primary.withValues(
+                    alpha: HomeV2.isDark(context) ? 0.32 : 0.14,
+                  ),
+                  HomeV2.background(context),
+                ],
+              ),
             ),
             // V landscape je výrez/Dynamic Island po stranách → SafeArea všade.
             child: SafeArea(
@@ -167,7 +181,7 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
         ),
         Center(
           child: _loading
-              ? const CircularProgressIndicator(color: PotulkyColors.gold)
+              ? const CircularProgressIndicator(color: HomeV2.primary)
               : SingleChildScrollView(
                   padding: const EdgeInsets.all(AppSpacing.xl),
                   child: ConstrainedBox(
@@ -175,16 +189,16 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.wifi_off_rounded,
-                          color: PotulkyColors.cream,
+                          color: HomeV2.textMuted(context),
                           size: 40,
                         ),
                         const SizedBox(height: AppSpacing.md),
                         Text(
                           tr('potulky.load_error'),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white),
+                          style: potulkyBody(context, size: 16),
                         ),
                         const SizedBox(height: AppSpacing.lg),
                         PotulkyButton(
@@ -224,31 +238,24 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
           ),
           const SizedBox(width: AppSpacing.md),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 240),
+            constraints: const BoxConstraints(maxWidth: 280),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  tr('potulky.demo_label').toUpperCase(),
+                  tr('potulky.title'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: PotulkyColors.cream,
-                    fontSize: 10.5,
-                    letterSpacing: 1.4,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: HomeV2.serifTitle(context, size: 19),
                 ),
                 Text(
-                  tr(
-                    'potulky.day_of',
-                    args: ['${day.dayNumber}', '${day.charCount}'],
-                  ),
+                  '${tr('potulky.demo_badge')} · ${tr('potulky.day_of', args: ['${day.dayNumber}', '${day.charCount}'])}',
                   maxLines: 1,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: HomeV2.textMuted(context),
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -266,8 +273,8 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
                 builder: (_, v, _) => LinearProgressIndicator(
                   value: v,
                   minHeight: 5,
-                  backgroundColor: Colors.white.withValues(alpha: 0.10),
-                  valueColor: const AlwaysStoppedAnimation(PotulkyColors.gold),
+                  backgroundColor: PotulkyColors.tint(context),
+                  valueColor: const AlwaysStoppedAnimation(HomeV2.primary),
                 ),
               ),
             ),
@@ -335,15 +342,15 @@ class _HomeStep extends StatelessWidget {
         children: [
           Text(
             tr('potulky.title'),
-            style: HomeV2.serifTitle(context, size: 30, color: Colors.white),
+            style: HomeV2.serifTitle(context, size: 30),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             tr('potulky.intro'),
-            style: const TextStyle(
-              color: PotulkyColors.cream,
+            style: TextStyle(
+              color: HomeV2.textMuted(context),
               fontSize: 15,
-              height: 1.45,
+              height: 1.5,
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -375,7 +382,7 @@ class _HomeStep extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: completedBefore
                             ? PotulkyColors.success
-                            : PotulkyColors.gold,
+                            : HomeV2.primary,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -398,7 +405,7 @@ class _HomeStep extends StatelessWidget {
                   style: HomeV2.serifTitle(
                     context,
                     size: 28,
-                    color: PotulkyColors.text(context),
+                    color: HomeV2.textDark(context),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -406,7 +413,7 @@ class _HomeStep extends StatelessWidget {
                   '${day.theme} · ${day.bibleRef}',
                   style: TextStyle(
                     fontSize: 15,
-                    color: PotulkyColors.muted(context),
+                    color: HomeV2.textMuted(context),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -466,14 +473,11 @@ class _WelcomeStep extends StatelessWidget {
           else
             const DominikAvatar(size: 132),
           const SizedBox(height: AppSpacing.md),
-          Text(
-            'Dominik',
-            style: HomeV2.serifTitle(context, size: 22, color: Colors.white),
-          ),
+          Text('Dominik', style: HomeV2.serifTitle(context, size: 22)),
           const SizedBox(height: 2),
           Text(
             tr('potulky.guide'),
-            style: const TextStyle(color: PotulkyColors.cream, fontSize: 13),
+            style: TextStyle(color: HomeV2.textMuted(context), fontSize: 13),
           ),
         ],
       ),
@@ -598,11 +602,7 @@ class _UnlockStepState extends State<_UnlockStep>
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: Text(
                   widget.text,
-                  style: HomeV2.serifTitle(
-                    context,
-                    size: 30,
-                    color: PotulkyColors.gold,
-                  ),
+                  style: HomeV2.serifTitle(context, size: 30),
                 ),
               ),
             ],
@@ -653,24 +653,14 @@ class _VideoStepState extends State<_VideoStep> {
       right: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            d.name,
-            style: HomeV2.serifTitle(context, size: 28, color: Colors.white),
-          ),
+          Text(d.name, style: HomeV2.serifTitle(context, size: 28)),
           const SizedBox(height: 4),
           Text(
             '${d.theme} · ${d.bibleRef}',
-            style: const TextStyle(color: PotulkyColors.cream, fontSize: 14),
+            style: TextStyle(color: HomeV2.textMuted(context), fontSize: 14),
           ),
           const SizedBox(height: AppSpacing.md),
-          Text(
-            d.videoCaption,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              height: 1.45,
-            ),
-          ),
+          Text(d.videoCaption, style: potulkyBody(context, size: 16)),
           const SizedBox(height: AppSpacing.lg),
           if (d.videoUrl != null) ...[
             PotulkyButton(
@@ -730,7 +720,12 @@ class _LetterStepState extends State<_LetterStep> {
       left: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SectionLabel(tr('potulky.new_letter'), color: PotulkyColors.gold),
+          SectionLabel(
+            tr('potulky.new_letter'),
+            color: HomeV2.isDark(context)
+                ? PotulkyColors.gold
+                : PotulkyColors.goldDeep,
+          ),
           const SizedBox(height: AppSpacing.md),
           AnimatedSlide(
             offset: _added ? const Offset(0.9, -0.2) : Offset.zero,
@@ -752,7 +747,7 @@ class _LetterStepState extends State<_LetterStep> {
                     gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [Color(0xFFFFF6DC), PotulkyColors.cream],
+                      colors: [Color(0xFFFFF6DC), Color(0xFFF1E3C4)],
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -780,17 +775,13 @@ class _LetterStepState extends State<_LetterStep> {
               children: [
                 TextSpan(
                   text: l.name,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
+                  style: HomeV2.serifTitle(context, size: 24),
                 ),
                 TextSpan(
                   text: '  · „${l.sound}“',
-                  style: const TextStyle(
-                    fontSize: 19,
-                    color: PotulkyColors.cream,
+                  style: TextStyle(
+                    fontSize: 18,
+                    color: HomeV2.textMuted(context),
                   ),
                 ),
               ],
@@ -810,14 +801,14 @@ class _LetterStepState extends State<_LetterStep> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: PotulkyColors.text(context),
+                    color: HomeV2.textDark(context),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: PotulkyColors.parchment(context),
+                    color: PotulkyColors.tint(context),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
@@ -825,7 +816,7 @@ class _LetterStepState extends State<_LetterStep> {
                     style: TextStyle(
                       fontSize: 15,
                       height: 1.5,
-                      color: PotulkyColors.text(context),
+                      color: HomeV2.textDark(context),
                     ),
                   ),
                 ),
@@ -874,7 +865,7 @@ class _ReflectionStepState extends State<_ReflectionStep> {
         alignment: Alignment.center,
         decoration: const BoxDecoration(
           shape: BoxShape.circle,
-          color: PotulkyColors.primary,
+          color: HomeV2.primary,
         ),
         child: Text(
           '$n',
@@ -919,7 +910,7 @@ class _ReflectionStepState extends State<_ReflectionStep> {
           style: TextStyle(
             fontSize: 16,
             height: 1.5,
-            color: PotulkyColors.text(context),
+            color: HomeV2.textDark(context),
           ),
         ),
       ],
@@ -974,7 +965,7 @@ class _ReflectionStepState extends State<_ReflectionStep> {
     final body = TextStyle(
       fontSize: 17,
       height: 1.6,
-      color: PotulkyColors.text(context),
+      color: HomeV2.textDark(context),
     );
     return ListView(
       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -1000,7 +991,7 @@ class _ReflectionStepState extends State<_ReflectionStep> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: PotulkyColors.parchment(context),
+                color: PotulkyColors.tint(context),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Column(
@@ -1011,7 +1002,7 @@ class _ReflectionStepState extends State<_ReflectionStep> {
                     style: HomeV2.serifQuote(
                       context,
                       size: 21,
-                      color: PotulkyColors.text(context),
+                      color: HomeV2.textDark(context),
                     ),
                   ),
                   if (d.oratioAudioUrl != null) ...[
@@ -1032,7 +1023,7 @@ class _ReflectionStepState extends State<_ReflectionStep> {
                 Icon(
                   Icons.chat_bubble_outline_rounded,
                   size: 20,
-                  color: PotulkyColors.accent(context),
+                  color: HomeV2.iconAccent(context),
                 ),
                 const SizedBox(width: 10),
                 Expanded(child: Text(d.openPrompt, style: body)),
@@ -1050,8 +1041,8 @@ class _ReflectionStepState extends State<_ReflectionStep> {
               context,
               label: tr('potulky.question'),
               text: d.actioQuestion,
-              bg: PotulkyColors.soft(context),
-              fg: PotulkyColors.accent(context),
+              bg: PotulkyColors.tint(context),
+              fg: HomeV2.iconAccent(context),
               icon: Icons.forum_rounded,
             ),
             const SizedBox(height: 10),
@@ -1060,7 +1051,7 @@ class _ReflectionStepState extends State<_ReflectionStep> {
               label: tr('potulky.deed'),
               text: d.actioDeed,
               bg: PotulkyColors.successSoft(context),
-              fg: PotulkyColors.success,
+              fg: PotulkyColors.successText(context),
               icon: Icons.volunteer_activism_rounded,
             ),
           ],
@@ -1087,8 +1078,8 @@ class _ReflectionStepState extends State<_ReflectionStep> {
       children: [
         TextSpan(
           text: '$k: ',
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: HomeV2.textDark(context),
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -1097,29 +1088,29 @@ class _ReflectionStepState extends State<_ReflectionStep> {
     );
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+        color: HomeV2.card(context),
+        borderRadius: BorderRadius.circular(HomeV2.radius),
+        boxShadow: HomeV2.softShadowSm(context),
       ),
       child: Column(
         children: [
           InkWell(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(HomeV2.radius),
             onTap: () => setState(() => _parentOpen = !_parentOpen),
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.family_restroom_rounded,
-                    color: PotulkyColors.cream,
+                    color: HomeV2.iconAccent(context),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       tr('potulky.parent_lectio'),
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: HomeV2.textDark(context),
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
                       ),
@@ -1128,9 +1119,9 @@ class _ReflectionStepState extends State<_ReflectionStep> {
                   AnimatedRotation(
                     turns: _parentOpen ? 0.5 : 0,
                     duration: const Duration(milliseconds: 200),
-                    child: const Icon(
+                    child: Icon(
                       Icons.expand_more_rounded,
-                      color: PotulkyColors.cream,
+                      color: HomeV2.textMuted(context),
                     ),
                   ),
                 ],
@@ -1152,10 +1143,10 @@ class _ReflectionStepState extends State<_ReflectionStep> {
               ),
               child: Text.rich(
                 TextSpan(
-                  style: const TextStyle(
-                    color: PotulkyColors.cream,
+                  style: TextStyle(
+                    color: HomeV2.textMuted(context),
                     fontSize: 15,
-                    height: 1.5,
+                    height: 1.6,
                   ),
                   children: [
                     line(tr('potulky.parent_text'), d.parentTextRef),
@@ -1214,10 +1205,10 @@ class _DoneStep extends StatelessWidget {
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   tr('potulky.done_title'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: PotulkyColors.success,
+                    color: PotulkyColors.successText(context),
                     letterSpacing: 0.6,
                   ),
                 ),
@@ -1228,7 +1219,7 @@ class _DoneStep extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 16,
                     height: 1.5,
-                    color: PotulkyColors.text(context),
+                    color: HomeV2.textDark(context),
                   ),
                 ),
               ],
@@ -1276,38 +1267,32 @@ class _SupportCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: PotulkyColors.gold.withValues(alpha: 0.4)),
-        color: PotulkyColors.gold.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(HomeV2.radius),
+        color: HomeV2.card(context),
+        boxShadow: HomeV2.softShadowSm(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             tr('potulky.support_title'),
-            style: HomeV2.serifTitle(context, size: 18, color: Colors.white),
+            style: HomeV2.serifTitle(context, size: 18),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             tr('potulky.support_text'),
-            style: const TextStyle(
-              color: PotulkyColors.cream,
+            style: TextStyle(
+              color: HomeV2.textMuted(context),
               fontSize: 14,
               height: 1.5,
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          TextButton.icon(
-            style: TextButton.styleFrom(
-              foregroundColor: PotulkyColors.gold,
-              padding: EdgeInsets.zero,
-            ),
-            onPressed: onSupport,
-            icon: const Icon(Icons.favorite_rounded, size: 18),
-            label: Text(
-              tr('potulky.support_button'),
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
+          const SizedBox(height: AppSpacing.md),
+          BiblePill(
+            label: tr('potulky.support_button'),
+            icon: Icons.favorite_rounded,
+            selected: false,
+            onTap: onSupport,
           ),
         ],
       ),

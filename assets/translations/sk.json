@@ -2188,6 +2188,7 @@
     "load_error": "Ukážku sa nepodarilo načítať. Skontrolujte pripojenie na internet.",
     "guide": "tvoj sprievodca na ceste",
     "watch_again": "Pozrieť video znova",
+    "demo_badge": "Ukážka",
     "retry": "Skúsiť znova"
   }
 }

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../widgets/video/in_app_video.dart';
-import 'potulky_ui.dart';
+import '../../widgets/home_v2/home_v2_tokens.dart';
 
 /// Otvorí video Potuliek na celú obrazovku (čierne pozadie, len zatvárací X,
 /// skryté systémové lišty). Orientáciu necháva na ležato (Potulky ju držia).
@@ -73,7 +73,7 @@ class _FullscreenVideoState extends State<_FullscreenVideo> {
                         height: h,
                         child: InAppVideo(
                           url: widget.url,
-                          accent: PotulkyColors.gold,
+                          accent: HomeV2.primary,
                           title: widget.title,
                         ),
                       ),

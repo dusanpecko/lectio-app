@@ -193,7 +193,7 @@ class _WordsearchGameState extends State<WordsearchGame> {
             style: TextStyle(
               fontSize: 17,
               height: 1.45,
-              color: PotulkyColors.text(context),
+              color: HomeV2.textDark(context),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -204,8 +204,8 @@ class _WordsearchGameState extends State<WordsearchGame> {
               context,
               icon: Icons.lightbulb_rounded,
               text: hint,
-              bg: _Hint.bg(context),
-              fg: _Hint.fg(context),
+              bg: PotulkyColors.tint(context),
+              fg: HomeV2.iconAccent(context),
             ),
           ],
           if (_message != null) ...[
@@ -216,8 +216,10 @@ class _WordsearchGameState extends State<WordsearchGame> {
               text: _message!,
               bg: _done
                   ? PotulkyColors.successSoft(context)
-                  : PotulkyColors.soft(context),
-              fg: _done ? PotulkyColors.success : PotulkyColors.accent(context),
+                  : PotulkyColors.tint(context),
+              fg: _done
+                  ? PotulkyColors.successText(context)
+                  : HomeV2.iconAccent(context),
             ),
           ],
           const SizedBox(height: AppSpacing.md),
@@ -230,7 +232,7 @@ class _WordsearchGameState extends State<WordsearchGame> {
                     tr('potulky.wordsearch_help'),
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: PotulkyColors.muted(context),
+                      color: HomeV2.textMuted(context),
                     ),
                   ),
                 ),
@@ -343,16 +345,27 @@ class _WordsearchGameState extends State<WordsearchGame> {
     required String? state,
     required bool dark,
   }) {
+    // Bunky ako karty appky s jemným okrajom; výber primary, nájdené slová
+    // jemne zelené, cieľové slovo (odmena) zlaté.
     final bg = inPath
-        ? (dark ? const Color(0xFF5A5F9A) : const Color(0xFFC7CBEA))
+        ? HomeV2.primary.withValues(alpha: dark ? 0.55 : 0.22)
         : state == 'target'
         ? PotulkyColors.gold
         : state == 'word'
-        ? (dark ? const Color(0xFF454A7E) : const Color(0xFFB9BEE6))
-        : (dark ? const Color(0xFF382C52) : const Color(0xFFF3F0FA));
+        ? PotulkyColors.successSoft(context)
+        : HomeV2.card(context);
+    final border = inPath
+        ? HomeV2.primary.withValues(alpha: 0.6)
+        : state == 'target'
+        ? PotulkyColors.gold
+        : state == 'word'
+        ? PotulkyColors.success.withValues(alpha: 0.35)
+        : HomeV2.textMuted(context).withValues(alpha: 0.18);
     final fg = state == 'target'
         ? Colors.white
-        : (dark ? const Color(0xFFF1ECE2) : const Color(0xFF2A2D4A));
+        : state == 'word'
+        ? PotulkyColors.successText(context)
+        : HomeV2.textDark(context);
     return Padding(
       padding: EdgeInsets.all(cs * 0.05),
       child: AnimatedContainer(
@@ -362,7 +375,8 @@ class _WordsearchGameState extends State<WordsearchGame> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(cs * 0.2),
+          borderRadius: BorderRadius.circular(cs * 0.22),
+          border: Border.all(color: border),
         ),
         child: Text(
           ch,
@@ -399,13 +413,13 @@ class _WordsearchGameState extends State<WordsearchGame> {
                   color: isFound
                       ? (isTarget
                             ? PotulkyColors.gold
-                            : PotulkyColors.soft(context))
-                      : PotulkyColors.card(context),
+                            : PotulkyColors.successSoft(context))
+                      : HomeV2.card(context),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: isTarget
                         ? PotulkyColors.gold
-                        : PotulkyColors.muted(context).withValues(alpha: 0.3),
+                        : HomeV2.textMuted(context).withValues(alpha: 0.3),
                   ),
                 ),
                 child: Text(
@@ -416,8 +430,8 @@ class _WordsearchGameState extends State<WordsearchGame> {
                     color: isFound
                         ? (isTarget
                               ? Colors.white
-                              : PotulkyColors.accent(context))
-                        : PotulkyColors.muted(context),
+                              : PotulkyColors.successText(context))
+                        : HomeV2.textMuted(context),
                     decoration: isFound && !isTarget
                         ? TextDecoration.lineThrough
                         : null,
@@ -463,14 +477,6 @@ class _WordsearchGameState extends State<WordsearchGame> {
       ),
     );
   }
-}
-
-/// Farby nápovedy (teplá žltá) pre svetlý aj tmavý režim.
-class _Hint {
-  static Color bg(BuildContext c) =>
-      HomeV2.isDark(c) ? const Color(0xFF3D3320) : const Color(0xFFFFF7E6);
-  static Color fg(BuildContext c) =>
-      HomeV2.isDark(c) ? const Color(0xFFF0D08A) : const Color(0xFF7A5A12);
 }
 
 /// Pan, ktorý sa prihlási hneď pri dotyku (pred posúvaním rodiča).

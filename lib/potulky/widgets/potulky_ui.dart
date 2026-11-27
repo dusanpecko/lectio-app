@@ -4,48 +4,30 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/media_player_bus.dart';
+import '../../shared/app_colors.dart';
 import '../../shared/app_spacing.dart';
 import '../../widgets/home_v2/home_v2_tokens.dart';
 import '../potulky_models.dart';
 import 'potulky_fullscreen_video.dart';
 
-/// Farby Potuliek (brand lectio.one + detská séria: navy, gold, cream).
+/// Potulky používajú tokeny appky ([HomeV2]); tu sú len akcenty navyše.
+/// Zlatá LEN pre hebrejské písmená, tajnú vetu a odmeny; zelená pre nájdené.
 class PotulkyColors {
   PotulkyColors._();
-  static const primary = Color(0xFF4A5085);
-  static const primaryDark = Color(0xFF40467B);
-  static const gold = Color(0xFFD4A853);
+  static const gold = HomeV2.gold;
   static const goldDeep = Color(0xFF9A7224);
-  static const cream = Color(0xFFE8DCC8);
-  static const navy = Color(0xFF0A0E1A);
-  static const night = Color(0xFF181225);
-  static const nightCard = Color(0xFF241A35);
   static const success = Color(0xFF16A34A);
 
-  /// Pozadie celej ukážky — vždy nočné (hviezdy nad Abrahámom), v oboch režimoch.
-  static const backgroundGradient = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [navy, night, nightCard],
-    stops: [0, 0.6, 1],
-  );
+  /// Jemná plocha v karte (bublina Dominika, modlitba, fun-fact, otázka).
+  static Color tint(BuildContext c) =>
+      HomeV2.primary.withValues(alpha: HomeV2.isDark(c) ? 0.22 : 0.07);
 
-  static Color card(BuildContext c) =>
-      HomeV2.isDark(c) ? const Color(0xFF2C2142) : Colors.white;
-  static Color text(BuildContext c) =>
-      HomeV2.isDark(c) ? const Color(0xFFF1ECE2) : const Color(0xFF1E1B2E);
-  static Color muted(BuildContext c) =>
-      HomeV2.isDark(c) ? const Color(0xFFBDB3A3) : const Color(0xFF5F5C72);
-
-  /// Pergamenová plocha (modlitba, fun-fact, bublina Dominika).
-  static Color parchment(BuildContext c) =>
-      HomeV2.isDark(c) ? const Color(0xFF3A2E4F) : const Color(0xFFF6F1E7);
-  static Color soft(BuildContext c) =>
-      HomeV2.isDark(c) ? const Color(0xFF33284A) : const Color(0xFFEEF0FA);
   static Color successSoft(BuildContext c) =>
-      HomeV2.isDark(c) ? const Color(0xFF1C3A2A) : const Color(0xFFECFDF3);
-  static Color accent(BuildContext c) =>
-      HomeV2.isDark(c) ? const Color(0xFFB7BCE8) : primary;
+      success.withValues(alpha: HomeV2.isDark(c) ? 0.22 : 0.10);
+
+  /// Zelená textu na tmavej karte svetlejšia, nech je čitateľná.
+  static Color successText(BuildContext c) =>
+      HomeV2.isDark(c) ? const Color(0xFF6EE7A0) : success;
 }
 
 TextStyle hebrewStyle({double size = 22, Color? color, FontWeight? weight}) =>
@@ -55,6 +37,10 @@ TextStyle hebrewStyle({double size = 22, Color? color, FontWeight? weight}) =>
       fontWeight: weight ?? FontWeight.w700,
       height: 1.1,
     );
+
+/// Telo textu ako v lectio čítačke.
+TextStyle potulkyBody(BuildContext c, {double size = 17}) =>
+    TextStyle(fontSize: size, height: 1.6, color: HomeV2.textDark(c));
 
 class PotulkyCard extends StatelessWidget {
   final Widget child;
@@ -71,21 +57,17 @@ class PotulkyCard extends StatelessWidget {
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: PotulkyColors.card(context),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x40000000),
-            blurRadius: 24,
-            offset: Offset(0, 10),
-          ),
-        ],
+        color: HomeV2.card(context),
+        borderRadius: BorderRadius.circular(HomeV2.radius),
+        boxShadow: HomeV2.softShadow(context),
       ),
       child: child,
     );
   }
 }
 
+/// Hlavné tlačidlo appky (plná primary, StadiumBorder, biely text w700);
+/// [outlined] = sekundárne v štýle pilulky (karta, jemný okraj).
 class PotulkyButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -101,70 +83,56 @@ class PotulkyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-    final child = Row(
+    final onTap = onPressed == null
+        ? null
+        : () {
+            HapticFeedback.lightImpact();
+            onPressed!();
+          };
+    final fg = outlined ? HomeV2.textDark(context) : Colors.white;
+    final content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (icon != null) ...[Icon(icon, size: 20), const SizedBox(width: 8)],
+        if (icon != null) ...[
+          Icon(
+            icon,
+            size: 20,
+            color: outlined ? HomeV2.iconAccent(context) : fg,
+          ),
+          const SizedBox(width: 8),
+        ],
         Flexible(
           child: Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.6,
+              fontWeight: FontWeight.w700,
+              color: fg,
             ),
           ),
         ),
       ],
     );
-    final onTap = enabled
-        ? () {
-            HapticFeedback.lightImpact();
-            onPressed!();
-          }
-        : null;
-    if (outlined) {
-      return SizedBox(
-        width: double.infinity,
-        child: OutlinedButton(
-          onPressed: onTap,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: PotulkyColors.accent(context),
-            side: BorderSide(color: PotulkyColors.accent(context), width: 2),
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
-          ),
-          child: child,
-        ),
-      );
-    }
-    return Opacity(
-      opacity: enabled ? 1 : 0.45,
+    return SizedBox(
+      width: double.infinity,
       child: Material(
-        borderRadius: BorderRadius.circular(18),
+        color: outlined ? HomeV2.card(context) : HomeV2.primary,
+        shape: StadiumBorder(
+          side: outlined
+              ? BorderSide(
+                  color: HomeV2.textMuted(context).withValues(alpha: 0.25),
+                )
+              : BorderSide.none,
+        ),
+        elevation: outlined ? 0 : 3,
+        shadowColor: HomeV2.primary.withValues(alpha: 0.35),
         clipBehavior: Clip.antiAlias,
-        child: Ink(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [PotulkyColors.primary, PotulkyColors.primaryDark],
-            ),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-              child: DefaultTextStyle.merge(
-                style: const TextStyle(color: Colors.white),
-                child: IconTheme.merge(
-                  data: const IconThemeData(color: Colors.white),
-                  child: Center(child: child),
-                ),
-              ),
-            ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
+            child: Center(child: content),
           ),
         ),
       ),
@@ -172,7 +140,7 @@ class PotulkyButton extends StatelessWidget {
   }
 }
 
-/// Avatar sprievodcu Dominika (kým nie je ilustrácia, zlatý kruh s „D“).
+/// Avatar sprievodcu Dominika (kým nie je ilustrácia, kruh s „D“).
 class DominikAvatar extends StatelessWidget {
   final double size;
   const DominikAvatar({super.key, this.size = 52});
@@ -186,23 +154,19 @@ class DominikAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: const LinearGradient(
-          colors: [PotulkyColors.gold, Color(0xFFB98A35)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.primaryLight, HomeV2.primary],
         ),
-        boxShadow: size > 60
-            ? [
-                BoxShadow(
-                  color: PotulkyColors.gold.withValues(alpha: 0.35),
-                  blurRadius: 30,
-                ),
-              ]
-            : null,
+        boxShadow: size > 60 ? HomeV2.softShadow(context) : null,
       ),
       child: Text(
         'D',
-        style: TextStyle(
+        textScaler: TextScaler.noScaling,
+        style: GoogleFonts.playfairDisplay(
           color: Colors.white,
-          fontSize: size * 0.42,
-          fontWeight: FontWeight.w800,
+          fontSize: size * 0.44,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -226,12 +190,12 @@ class DominikBubble extends StatelessWidget {
     final bubble = Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
       decoration: BoxDecoration(
-        color: PotulkyColors.parchment(context),
+        color: PotulkyColors.tint(context),
         borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(4),
-          topRight: Radius.circular(18),
-          bottomLeft: Radius.circular(18),
-          bottomRight: Radius.circular(18),
+          topRight: Radius.circular(HomeV2.radiusSm),
+          bottomLeft: Radius.circular(HomeV2.radiusSm),
+          bottomRight: Radius.circular(HomeV2.radiusSm),
         ),
       ),
       child: Column(
@@ -242,18 +206,11 @@ class DominikBubble extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: PotulkyColors.accent(context),
+              color: HomeV2.iconAccent(context),
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 17,
-              height: 1.5,
-              color: PotulkyColors.text(context),
-            ),
-          ),
+          Text(text, style: potulkyBody(context)),
           if (trailing != null) ...[const SizedBox(height: 8), trailing!],
         ],
       ),
@@ -271,7 +228,7 @@ class DominikBubble extends StatelessWidget {
 }
 
 /// Náhľad videa 16:9 — ťuknutie otvorí prehrávanie na celú obrazovku.
-/// Bez URL pekný zástupný blok „Video pripravujeme“.
+/// Bez URL zástupný blok „Video pripravujeme“.
 class PotulkyVideoSlot extends StatelessWidget {
   final String? url;
   final String label;
@@ -289,9 +246,9 @@ class PotulkyVideoSlot extends StatelessWidget {
     return AspectRatio(
       aspectRatio: 16 / 9,
       child: Material(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(HomeV2.radiusSm),
         clipBehavior: Clip.antiAlias,
-        color: PotulkyColors.primaryDark,
+        color: AppColors.primaryDark,
         child: InkWell(
           onTap: ready
               ? () => openPotulkyVideo(context, url: url!, title: label)
@@ -311,10 +268,7 @@ class PotulkyVideoSlot extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [
-                        PotulkyColors.primaryDark,
-                        PotulkyColors.nightCard,
-                      ],
+                      colors: [AppColors.primaryLight, AppColors.primaryDark],
                     ),
                   ),
                 ),
@@ -330,15 +284,13 @@ class PotulkyVideoSlot extends StatelessWidget {
                         height: 56,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: ready
-                              ? Colors.white.withValues(alpha: 0.92)
-                              : PotulkyColors.gold.withValues(alpha: 0.2),
+                          color: Colors.white.withValues(
+                            alpha: ready ? 0.92 : 0.22,
+                          ),
                         ),
                         child: Icon(
                           Icons.play_arrow_rounded,
-                          color: ready
-                              ? PotulkyColors.primary
-                              : PotulkyColors.gold,
+                          color: ready ? HomeV2.primary : Colors.white,
                           size: 34,
                         ),
                       ),
@@ -351,7 +303,7 @@ class PotulkyVideoSlot extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           fontSize: 15,
                           shadows: [
-                            Shadow(color: Colors.black54, blurRadius: 6),
+                            Shadow(color: Colors.black38, blurRadius: 6),
                           ],
                         ),
                       ),
@@ -359,8 +311,8 @@ class PotulkyVideoSlot extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           tr('potulky.video_soon'),
-                          style: const TextStyle(
-                            color: PotulkyColors.cream,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.8),
                             fontSize: 12,
                           ),
                         ),
@@ -512,7 +464,7 @@ class _PotulkyAudioButtonState extends State<PotulkyAudioButton> {
     final playing = _bus.isCurrent(widget.id) && _bus.isPlaying;
     return TextButton.icon(
       style: TextButton.styleFrom(
-        foregroundColor: PotulkyColors.accent(context),
+        foregroundColor: HomeV2.iconAccent(context),
         padding: EdgeInsets.zero,
         visualDensity: VisualDensity.compact,
       ),
@@ -544,32 +496,35 @@ class VerseStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final letters = day.verseLetters;
+    final muted = HomeV2.textMuted(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        color: HomeV2.card(context),
+        borderRadius: BorderRadius.circular(HomeV2.radiusSm),
+        boxShadow: HomeV2.softShadowSm(context),
       ),
       child: Column(
         children: [
           Row(
             children: [
+              Icon(Icons.auto_awesome_rounded, size: 15, color: HomeV2.gold),
+              const SizedBox(width: 6),
               Text(
                 tr('potulky.secret_verse'),
-                style: const TextStyle(
-                  color: PotulkyColors.cream,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                style: TextStyle(
+                  color: muted,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const Spacer(),
               Text(
                 '${revealed.length}/${day.charCount}',
-                style: const TextStyle(
-                  color: PotulkyColors.cream,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                style: TextStyle(
+                  color: muted,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -583,7 +538,7 @@ class VerseStrip extends StatelessWidget {
               runSpacing: 4,
               children: [
                 for (var i = 0; i < letters.length; i++)
-                  _cell(letters[i], i + 1),
+                  _cell(context, letters[i], i + 1),
               ],
             ),
           ),
@@ -592,7 +547,7 @@ class VerseStrip extends StatelessWidget {
     );
   }
 
-  Widget _cell(String ch, int pos) {
+  Widget _cell(BuildContext context, String ch, int pos) {
     final on = revealed.contains(pos);
     final isFlash = flash == pos;
     return AnimatedScale(
@@ -605,22 +560,28 @@ class VerseStrip extends StatelessWidget {
         height: 36,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: on ? PotulkyColors.gold : Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(7),
+          color: on ? PotulkyColors.gold : PotulkyColors.tint(context),
+          borderRadius: BorderRadius.circular(8),
           boxShadow: isFlash
               ? [
                   BoxShadow(
-                    color: PotulkyColors.gold.withValues(alpha: 0.8),
+                    color: PotulkyColors.gold.withValues(alpha: 0.7),
                     blurRadius: 16,
                   ),
                 ]
               : null,
         ),
         child: on
-            ? Text(ch, style: hebrewStyle(size: 19, color: Colors.white))
+            ? Text(
+                ch,
+                textScaler: TextScaler.noScaling,
+                style: hebrewStyle(size: 19, color: Colors.white),
+              )
             : Text(
                 '·',
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.3)),
+                style: TextStyle(
+                  color: HomeV2.textMuted(context).withValues(alpha: 0.5),
+                ),
               ),
       ),
     );
@@ -637,13 +598,15 @@ class LockedNextCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        color: HomeV2.card(context).withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(HomeV2.radiusSm),
+        border: Border.all(
+          color: HomeV2.textMuted(context).withValues(alpha: 0.18),
+        ),
       ),
       child: Row(
         children: [
-          const Icon(Icons.lock_rounded, color: PotulkyColors.cream),
+          Icon(Icons.lock_rounded, color: HomeV2.textMuted(context)),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -651,8 +614,8 @@ class LockedNextCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: HomeV2.textDark(context),
                     fontWeight: FontWeight.w700,
                     fontSize: 15,
                   ),
@@ -660,8 +623,8 @@ class LockedNextCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   tr('potulky.opens_midnight'),
-                  style: const TextStyle(
-                    color: PotulkyColors.cream,
+                  style: TextStyle(
+                    color: HomeV2.textMuted(context),
                     fontSize: 13,
                   ),
                 ),
@@ -686,7 +649,7 @@ class SectionLabel extends StatelessWidget {
       fontSize: 12,
       fontWeight: FontWeight.w800,
       letterSpacing: 1.4,
-      color: color ?? PotulkyColors.accent(context),
+      color: color ?? HomeV2.iconAccent(context),
     ),
   );
 }
