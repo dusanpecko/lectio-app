@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../shared/app_spacing.dart';
 import '../../widgets/home_v2/home_v2_tokens.dart';
 import '../bible_repository.dart';
+import 'bible_pill.dart';
 
 /// Panel výberu prekladu so stavom offline balíka (stiahnuť / odstrániť).
 /// [compareWith] != null → zobrazí aj porovnanie prekladov (čítačka):
@@ -131,12 +132,17 @@ class _TranslationSheetState extends State<_TranslationSheet> {
                   runSpacing: 8,
                   children: [
                     for (final (code, name) in _others())
-                      FilterChip(
-                        label: Text(name),
+                      BiblePill(
+                        label: name,
+                        icon: _compareWith.contains(code)
+                            ? Icons.check_rounded
+                            : Icons.add_rounded,
                         selected: _compareWith.contains(code),
-                        onSelected: (on) {
+                        onTap: () {
                           final next = {..._compareWith};
-                          on ? next.add(code) : next.remove(code);
+                          next.contains(code)
+                              ? next.remove(code)
+                              : next.add(code);
                           _setCompare(next);
                         },
                       ),
@@ -192,11 +198,14 @@ class _TranslationSheetState extends State<_TranslationSheet> {
           ),
           // Predvolený preklad nechávame vždy v zariadení.
           if (code != BibleRepository.defaultTranslation)
-            TextButton(
-              onPressed: () => _repo.deleteDownload(code),
-              child: Text(
-                tr('bible_module.delete_download'),
-                style: const TextStyle(fontSize: 12),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: BiblePill(
+                label: tr('bible_module.delete_download'),
+                icon: Icons.delete_outline_rounded,
+                selected: false,
+                labelStyle: const TextStyle(fontSize: 12),
+                onTap: () => _repo.deleteDownload(code),
               ),
             ),
         ],
@@ -204,11 +213,15 @@ class _TranslationSheetState extends State<_TranslationSheet> {
     } else {
       status = Align(
         alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          style: TextButton.styleFrom(padding: EdgeInsets.zero),
-          icon: const Icon(Icons.download_rounded, size: 18),
-          label: Text(tr('bible_module.download', args: [mb])),
-          onPressed: () => _download(code),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 6),
+          child: BiblePill(
+            label: tr('bible_module.download', args: [mb]),
+            icon: Icons.download_rounded,
+            selected: false,
+            labelStyle: const TextStyle(fontSize: 12.5),
+            onTap: () => _download(code),
+          ),
         ),
       );
     }

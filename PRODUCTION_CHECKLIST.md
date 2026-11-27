@@ -62,6 +62,8 @@ Verzia **11.2.4** sa zamerala na frekvenciu používania: povolenie notifikáci�
 
 ### v11.4 — január 2027 _(pôvodne 11.3)_
 
+- [ ] **Sépiový režim v celej appke** 📜 — Dušanovi sa páči z Biblie (27. 11.); v Biblii pre 11.3 vypnutý, aby prišiel naraz. Tretia sada farieb v `HomeV2` tokenoch (svetlý / sépia / tmavý) + prepínač v Nastaveniach; čítačka Biblie má paletu `BiblePalette.sepia` (`lib/bible/bible_reader_settings.dart`) — vrátiť do `BibleReaderTheme` a napojiť na režim appky.
+
 **Technika (samostatné kolo, mimo release cyklu):**
 - [ ] **Android toolchain: Gradle 9.1+, AGP 9.0.1+, Kotlin 2.3.20+, compileSdk 37** 🔧 — Flutter 3.47 varuje o konci podpory dnešných verzií. Bump `settings.gradle.kts` + wrapper, R8 optimized shrinking, prejsť proguard pravidlá, smoke test release buildu (notifikácie, audio, biometria). Až potom majory: `permission_handler` 13, `flutter_secure_storage` 11 (**test migrácie PIN vaultu spovede** na zariadení s dátami), `in_app_update` 5.0, `home_widget` 0.10 (počkať na migračný návod).
 - [ ] **Nahradiť `flutter_html`** 🧹 — 3.0.0 je mŕtvy balík, dnes držaný cez `dependency_overrides: html: 0.15.6`. 15 obrazoviek → jeden zdieľaný widget `AppHtml` (kandidát `flutter_widget_from_html` alebo tenký wrapper nad `html` + `RichText`).

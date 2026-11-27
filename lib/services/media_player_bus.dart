@@ -186,7 +186,8 @@ class MediaPlayerBus extends ChangeNotifier {
   }
 
   /// Vždy spustí (re-štartne) dané médium — pre kapitoly, dots, prev/next a
-  /// automatické prehranie ďalšej kapitoly.
+  /// automatické prehranie ďalšej kapitoly. [start] = od tejto pozície
+  /// (Biblia: „Vypočuť“ od verša).
   Future<void> play({
     required String id,
     required String url,
@@ -195,6 +196,7 @@ class MediaPlayerBus extends ChangeNotifier {
     String? contentType,
     String? contentId,
     String? language,
+    Duration start = Duration.zero,
   }) async {
     if (url.isEmpty) return;
     try {
@@ -208,8 +210,9 @@ class MediaPlayerBus extends ChangeNotifier {
           contentId: contentId,
           language: language,
         );
+        if (start > Duration.zero) await _player.seek(start);
       } else {
-        await _player.seek(Duration.zero);
+        await _player.seek(start);
       }
       await AudioExclusive.acquire(_player);
       _beginSession();

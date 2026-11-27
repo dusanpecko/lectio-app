@@ -104,7 +104,14 @@ class BibleRepository extends ChangeNotifier {
   Future<void> _doInit() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      _translation = prefs.getString(_kTranslation) ?? defaultTranslation;
+      // Prvé otvorenie: preklad podľa Nastavení appky (Biblia pre lectio).
+      _translation =
+          prefs.getString(_kTranslation) ??
+          switch (prefs.getString('selectedBible')) {
+            'biblia_2' => 'BOT',
+            'biblia_3' => 'SEB',
+            _ => defaultTranslation,
+          };
       _last = BiblePlace.decode(prefs.getString(_kLast));
 
       final support = await getApplicationSupportDirectory();
@@ -169,6 +176,12 @@ class BibleRepository extends ChangeNotifier {
     await init();
     if (!isDownloaded(defaultTranslation)) {
       unawaited(download(defaultTranslation));
+    }
+    // Aj zvolený preklad (napr. BOT z Nastavení), aby fungoval offline.
+    if (_translation != defaultTranslation &&
+        _meta?.translation(_translation) != null &&
+        !isDownloaded(_translation)) {
+      unawaited(download(_translation));
     }
   }
 

@@ -19,6 +19,7 @@ import '../bible_reader_settings.dart';
 import '../bible_repository.dart';
 import '../bible_text.dart';
 import '../widgets/bible_book_picker.dart';
+import '../widgets/bible_pill.dart';
 import '../widgets/bible_pray_sheet.dart';
 import '../widgets/bible_translation_sheet.dart';
 import '../widgets/bible_verse_image.dart';
@@ -243,21 +244,6 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
         _autoContinue = true;
         if (res.verses.isNotEmpty) _verseTimes[id] = res.verses;
         final start = fromVerse != null ? _timeOf(id, fromVerse) : null;
-        if (start != null) {
-          // Posun na verš, keď je nové médium načítané (play() sa dokončí
-          // až pri pauze, preto cez stav prehrávača).
-          StreamSubscription<ProcessingState>? sub;
-          sub = _bus.processingStateStream.listen((st) {
-            if (st == ProcessingState.ready && _bus.isCurrent(id)) {
-              sub?.cancel();
-              _bus.seek(Duration(milliseconds: (start * 1000).round()));
-            }
-          });
-          Future<void>.delayed(
-            const Duration(seconds: 15),
-            () => sub?.cancel(),
-          );
-        }
         await _bus.play(
           id: id,
           url: res.url!,
@@ -265,6 +251,11 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
           contentType: 'bible',
           contentId: '$_t/$book/$chapter',
           language: 'sk',
+          // Pozícia ide priamo do prehrávača (predtým seek cez stav „ready“,
+          // ktorý play() hneď prepísal na začiatok).
+          start: start != null
+              ? Duration(milliseconds: (start * 1000).round())
+              : Duration.zero,
         );
       case BibleAudioStatus.needsLogin:
       case BibleAudioStatus.supportersOnly:
@@ -541,21 +532,16 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    ChoiceChip(
-                      label: Text(tr('bible_module.font_app')),
+                    BiblePill(
+                      label: tr('bible_module.font_app'),
                       selected: !_settings.serif,
-                      onSelected: (_) => _settings.setSerif(false),
+                      onTap: () => _settings.setSerif(false),
                     ),
-                    ChoiceChip(
-                      label: Text(
-                        tr('bible_module.font_serif'),
-                        style: GoogleFonts.cormorantGaramond(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                    BiblePill(
+                      label: tr('bible_module.font_serif'),
+                      labelStyle: GoogleFonts.cormorantGaramond(fontSize: 17),
                       selected: _settings.serif,
-                      onSelected: (_) => _settings.setSerif(true),
+                      onTap: () => _settings.setSerif(true),
                     ),
                   ],
                 ),
@@ -567,10 +553,10 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                   runSpacing: 8,
                   children: [
                     for (final t in BibleReaderTheme.values)
-                      ChoiceChip(
-                        label: Text(tr('bible_module.theme_${t.name}')),
+                      BiblePill(
+                        label: tr('bible_module.theme_${t.name}'),
                         selected: _settings.theme == t,
-                        onSelected: (_) => _settings.setTheme(t),
+                        onTap: () => _settings.setTheme(t),
                       ),
                   ],
                 ),
