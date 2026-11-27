@@ -182,7 +182,7 @@ class _WordsearchGameState extends State<WordsearchGame> {
         : _attempts >= 3 && _cfg.hints.isNotEmpty
         ? _cfg.hints[0]
         : null;
-    return PotulkyCard(
+    final panel = PotulkyCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -196,8 +196,6 @@ class _WordsearchGameState extends State<WordsearchGame> {
               color: PotulkyColors.text(context),
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          _grid(context),
           const SizedBox(height: AppSpacing.md),
           _words(context),
           if (hint != null) ...[
@@ -259,14 +257,51 @@ class _WordsearchGameState extends State<WordsearchGame> {
         ],
       ),
     );
-  }
 
-  Widget _grid(BuildContext context) {
-    final dark = HomeV2.isDark(context);
+    // Na ležato: mriežka vľavo (podľa výšky), slová a nápovedy vpravo.
     return LayoutBuilder(
       builder: (ctx, box) {
-        final size = math.min(box.maxWidth, 420.0);
-        final cs = size / _cfg.gridSize;
+        if (box.maxWidth < TwoPane.minTwoPaneWidth || !box.hasBoundedHeight) {
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PotulkyCard(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: _grid(context, math.min(box.maxWidth - 16, 420)),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                panel,
+              ],
+            ),
+          );
+        }
+        const pad = AppSpacing.sm;
+        final side = math.min(box.maxHeight, box.maxWidth * 0.55);
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: side,
+              height: side,
+              child: PotulkyCard(
+                padding: const EdgeInsets.all(pad),
+                child: _grid(context, side - 2 * pad),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.lg),
+            Expanded(child: ScrollCentered(child: panel)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _grid(BuildContext context, double size) {
+    final dark = HomeV2.isDark(context);
+    return Builder(
+      builder: (ctx) {
+        final cs = size / math.max(_cfg.gridSize, _cfg.grid.length);
         final pathSet = _path.toSet();
         return Center(
           child: SizedBox(
@@ -341,6 +376,8 @@ class _WordsearchGameState extends State<WordsearchGame> {
         ),
         child: Text(
           ch,
+          // Veľkosť je viazaná na bunku — systémové zväčšenie by pretieklo.
+          textScaler: TextScaler.noScaling,
           style: TextStyle(
             fontSize: cs * 0.46,
             fontWeight: FontWeight.w800,

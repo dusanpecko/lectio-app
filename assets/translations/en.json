@@ -2182,6 +2182,8 @@
     "listen": "Listen",
     "pause": "Pause",
     "load_error": "The preview could not be loaded. Please check your internet connection.",
+    "guide": "your guide on the way",
+    "watch_again": "Watch the video again",
     "retry": "Try again"
   }
 }

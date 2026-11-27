@@ -2187,6 +2187,8 @@
     "listen": "Vypočuť",
     "pause": "Pozastaviť",
     "load_error": "Ukážku sa nepodarilo načítať. Skontrolujte pripojenie na internet.",
+    "guide": "tvoj sprievodca na ceste",
+    "watch_again": "Pozrieť video znova",
     "retry": "Skúsiť znova"
   }
 }

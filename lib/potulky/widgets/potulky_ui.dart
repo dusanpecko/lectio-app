@@ -6,8 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/media_player_bus.dart';
 import '../../shared/app_spacing.dart';
 import '../../widgets/home_v2/home_v2_tokens.dart';
-import '../../widgets/video/in_app_video.dart';
 import '../potulky_models.dart';
+import 'potulky_fullscreen_video.dart';
 
 /// Farby Potuliek (brand lectio.one + detská séria: navy, gold, cream).
 class PotulkyColors {
@@ -172,137 +172,285 @@ class PotulkyButton extends StatelessWidget {
   }
 }
 
+/// Avatar sprievodcu Dominika (kým nie je ilustrácia, zlatý kruh s „D“).
+class DominikAvatar extends StatelessWidget {
+  final double size;
+  const DominikAvatar({super.key, this.size = 52});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          colors: [PotulkyColors.gold, Color(0xFFB98A35)],
+        ),
+        boxShadow: size > 60
+            ? [
+                BoxShadow(
+                  color: PotulkyColors.gold.withValues(alpha: 0.35),
+                  blurRadius: 30,
+                ),
+              ]
+            : null,
+      ),
+      child: Text(
+        'D',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: size * 0.42,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
 /// Sprievodca Dominik — bublina s textom (funguje aj bez zvuku).
 class DominikBubble extends StatelessWidget {
   final String text;
   final Widget? trailing;
-  const DominikBubble({super.key, required this.text, this.trailing});
+  final bool showAvatar;
+  const DominikBubble({
+    super.key,
+    required this.text,
+    this.trailing,
+    this.showAvatar = true,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final bubble = Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      decoration: BoxDecoration(
+        color: PotulkyColors.parchment(context),
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(4),
+          topRight: Radius.circular(18),
+          bottomLeft: Radius.circular(18),
+          bottomRight: Radius.circular(18),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Dominik',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: PotulkyColors.accent(context),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 17,
+              height: 1.5,
+              color: PotulkyColors.text(context),
+            ),
+          ),
+          if (trailing != null) ...[const SizedBox(height: 8), trailing!],
+        ],
+      ),
+    );
+    if (!showAvatar) return bubble;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 52,
-          height: 52,
-          alignment: Alignment.center,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              colors: [PotulkyColors.gold, Color(0xFFB98A35)],
-            ),
-          ),
-          child: const Text(
-            'D',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
+        const DominikAvatar(),
         const SizedBox(width: 12),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-            decoration: BoxDecoration(
-              color: PotulkyColors.parchment(context),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(4),
-                topRight: Radius.circular(18),
-                bottomLeft: Radius.circular(18),
-                bottomRight: Radius.circular(18),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Dominik',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: PotulkyColors.accent(context),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  text,
-                  style: TextStyle(
-                    fontSize: 17,
-                    height: 1.5,
-                    color: PotulkyColors.text(context),
-                  ),
-                ),
-                if (trailing != null) ...[const SizedBox(height: 8), trailing!],
-              ],
-            ),
-          ),
-        ),
+        Expanded(child: bubble),
       ],
     );
   }
 }
 
-/// Video, alebo pekný zástupný blok „Video pripravujeme“.
+/// Náhľad videa 16:9 — ťuknutie otvorí prehrávanie na celú obrazovku.
+/// Bez URL pekný zástupný blok „Video pripravujeme“.
 class PotulkyVideoSlot extends StatelessWidget {
   final String? url;
   final String label;
-  const PotulkyVideoSlot({super.key, required this.url, required this.label});
+  final String? posterUrl;
+  const PotulkyVideoSlot({
+    super.key,
+    required this.url,
+    required this.label,
+    this.posterUrl,
+  });
 
   @override
   Widget build(BuildContext context) {
-    if (url != null) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: InAppVideo(url: url!, accent: PotulkyColors.gold, title: label),
-      );
-    }
+    final ready = url != null;
     return AspectRatio(
       aspectRatio: 16 / 9,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [PotulkyColors.primaryDark, PotulkyColors.nightCard],
+      child: Material(
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        color: PotulkyColors.primaryDark,
+        child: InkWell(
+          onTap: ready
+              ? () => openPotulkyVideo(context, url: url!, title: label)
+              : null,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (posterUrl != null)
+                Image.network(
+                  posterUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                )
+              else
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        PotulkyColors.primaryDark,
+                        PotulkyColors.nightCard,
+                      ],
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: ready
+                              ? Colors.white.withValues(alpha: 0.92)
+                              : PotulkyColors.gold.withValues(alpha: 0.2),
+                        ),
+                        child: Icon(
+                          Icons.play_arrow_rounded,
+                          color: ready
+                              ? PotulkyColors.primary
+                              : PotulkyColors.gold,
+                          size: 34,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          shadows: [
+                            Shadow(color: Colors.black54, blurRadius: 6),
+                          ],
+                        ),
+                      ),
+                      if (!ready) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          tr('potulky.video_soon'),
+                          style: const TextStyle(
+                            color: PotulkyColors.cream,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+      ),
+    );
+  }
+}
+
+/// Dvojstĺpcové rozloženie na ležato. Každý stĺpec sa posúva samostatne
+/// a krátky obsah je zvislo vycentrovaný. Pri úzkej ploche (napr. iPad
+/// v rozdelenej obrazovke) jeden posúvateľný stĺpec.
+class TwoPane extends StatelessWidget {
+  final Widget left;
+  final Widget right;
+  final int leftFlex;
+  final int rightFlex;
+  final double gap;
+  const TwoPane({
+    super.key,
+    required this.left,
+    required this.right,
+    this.leftFlex = 1,
+    this.rightFlex = 1,
+    this.gap = AppSpacing.lg,
+  });
+
+  static const double minTwoPaneWidth = 560;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (ctx, box) {
+        if (box.maxWidth < minTwoPaneWidth) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                left,
+                SizedBox(height: gap),
+                right,
+              ],
+            ),
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: PotulkyColors.gold.withValues(alpha: 0.2),
-              ),
-              child: const Icon(
-                Icons.play_arrow_rounded,
-                color: PotulkyColors.gold,
-                size: 32,
-              ),
+            Expanded(
+              flex: leftFlex,
+              child: ScrollCentered(child: left),
             ),
-            const SizedBox(height: 10),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 15,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              tr('potulky.video_soon'),
-              style: const TextStyle(color: PotulkyColors.cream, fontSize: 12),
+            SizedBox(width: gap),
+            Expanded(
+              flex: rightFlex,
+              child: ScrollCentered(child: right),
             ),
           ],
+        );
+      },
+    );
+  }
+}
+
+/// Posúvateľný stĺpec; ak sa obsah zmestí, je zvislo v strede.
+class ScrollCentered extends StatelessWidget {
+  final Widget child;
+  const ScrollCentered({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (ctx, box) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (box.maxHeight - AppSpacing.md).clamp(
+              0,
+              double.infinity,
+            ),
+          ),
+          child: Center(child: child),
         ),
       ),
     );

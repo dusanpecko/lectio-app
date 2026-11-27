@@ -41,6 +41,7 @@ import 'services/supporter_service.dart';
 import 'services/lectio_completion_service.dart';
 import 'services/umami_analytics_service.dart';
 import '../shared/app_spacing.dart';
+import 'shared/app_orientation.dart';
 
 final _logger = appLogger;
 
@@ -94,10 +95,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Uzamkni orientáciu na portrait mode
-  await _startupStep('orientácia', () => SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]), timeout: const Duration(seconds: 3));
+  // (Potulky Bibliou si dočasne zamykajú landscape — AppOrientation.)
+  await _startupStep('orientácia', AppOrientation.lockDefault,
+      timeout: const Duration(seconds: 3));
 
   // Edge-to-edge display - obsah sa roztiahne za status bar aj navigation bar
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
