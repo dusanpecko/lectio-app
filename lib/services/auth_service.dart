@@ -26,29 +26,6 @@ class AuthService {
     );
   }
 
-  // Sign Up with Email, Password, and Full Name
-  Future<AuthResponse> signUp({
-    required String email,
-    required String password,
-    required String fullName,
-  }) async {
-    final response = await _client.auth.signUp(
-      email: email,
-      password: password,
-    );
-
-    if (response.user != null) {
-      // Create user profile in users table
-      await _client.from('users').insert({
-        'id': response.user!.id,
-        'full_name': fullName,
-        'email': email,
-      });
-    }
-
-    return response;
-  }
-
   // Reset Password
   Future<void> resetPassword({
     required String email,
