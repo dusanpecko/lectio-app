@@ -192,7 +192,7 @@
   "register_failed_retry": "Échec de l'inscription. Réessayez plus tard.",
   "login_failed": "Échec de la connexion.",
   "user_exists": "Un utilisateur avec cette adresse e-mail existe déjà.",
-  "email_not_confirmed": "L'adresse e-mail n'a pas été confirmée. Veuillez vérifier votre boîte de réception et confirmer votre inscription.",
+  "email_not_confirmed": "Votre adresse e-mail n’est pas encore confirmée. Nous vous avons envoyé un nouveau lien de confirmation – ouvrez-le puis connectez-vous.",
   "slider_subtitle_god_word": "sous la forme de la Lectio Divina",
   "slider_subtitle_silencio": "Apaiser et préparer son cœur…",
   "slider_subtitle_lectio": "Lecture du texte choisi…",

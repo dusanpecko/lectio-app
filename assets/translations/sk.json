@@ -190,7 +190,7 @@
   "register_failed_retry": "Registrácia zlyhala. Skúste znova neskôr.",
   "login_failed": "Prihlásenie zlyhalo.",
   "user_exists": "Používateľ s týmto emailom už existuje.",
-  "email_not_confirmed": "Emailová adresa nebola potvrdená. Skontrolujte si email a potvrďte registráciu.",
+  "email_not_confirmed": "E-mailová adresa ešte nie je potvrdená. Poslali sme vám nový potvrdzovací odkaz – otvorte ho a potom sa prihláste.",
   "slider_subtitle_god_word": "formou Lectio divina",
   "slider_subtitle_silencio": "Stíšenie a príprava srdca ...",
   "slider_subtitle_lectio": "Čítanie vybraného textu ...",

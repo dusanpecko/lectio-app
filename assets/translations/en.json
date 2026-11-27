@@ -192,7 +192,7 @@
   "register_failed_retry": "Registration failed. Try again later.",
   "login_failed": "Sign in failed.",
   "user_exists": "A user with this email already exists.",
-  "email_not_confirmed": "Email address has not been confirmed. Please check your email and confirm registration.",
+  "email_not_confirmed": "Your email address is not confirmed yet. We sent you a new confirmation link – open it and then sign in.",
   "slider_subtitle_god_word": "in the form of Lectio divina",
   "slider_subtitle_silencio": "Quieting and preparing the heart ...",
   "slider_subtitle_lectio": "Reading the selected text ...",

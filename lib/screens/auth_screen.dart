@@ -171,14 +171,31 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (e) {
       appLogger.e('Sign in failed', error: e);
       if (!mounted) return;
-      if (e is AuthApiException && e.statusCode == '400') {
-        setState(() {
-          _error = tr('wrong_credentials');
-        });
-      } else if (e is AuthApiException &&
-          e.message.toLowerCase().contains('email not confirmed')) {
+      // „Email not confirmed“ má tiež status 400 → kontrolovať ako prvé,
+      // inak by sa nepotvrdenému používateľovi ukázalo „zlé heslo“.
+      if (e is AuthApiException &&
+          (e.code == 'email_not_confirmed' ||
+              e.message.toLowerCase().contains('email not confirmed'))) {
         setState(() {
           _error = tr('email_not_confirmed');
+        });
+        // Nový potvrdzovací odkaz (pôvodný mohol vypršať) — best-effort,
+        // Supabase ho na jednu adresu pošle najviac raz za minútu.
+        unawaited(
+          Supabase.instance.client.auth
+              .resend(
+                type: OtpType.signup,
+                email: _emailController.text.trim(),
+                emailRedirectTo: _emailConfirmedRedirect(),
+              )
+              .catchError((Object err) {
+                appLogger.w('Resend confirmation failed', error: err);
+                return ResendResponse();
+              }),
+        );
+      } else if (e is AuthApiException && e.statusCode == '400') {
+        setState(() {
+          _error = tr('wrong_credentials');
         });
       } else {
         setState(() {
@@ -193,6 +210,17 @@ class _AuthScreenState extends State<AuthScreen> {
       }
     }
   }
+
+  /// Jazyk pre e-maily Supabase Auth (kódy webu: sk, cz, en, es, fr).
+  String _emailLang() {
+    final code = context.locale.languageCode;
+    if (code == 'cs') return 'cz';
+    return const {'sk', 'en', 'es', 'fr'}.contains(code) ? code : 'en';
+  }
+
+  /// Kam vedie odkaz z potvrdzovacieho e-mailu (stránka „E-mail potvrdený“).
+  String _emailConfirmedRedirect() =>
+      'https://www.lectio.one/${_emailLang()}/auth/confirmed';
 
   Future<void> _signUp() async {
     setState(() {
@@ -219,7 +247,13 @@ class _AuthScreenState extends State<AuthScreen> {
         // newsletter_consent ide do metadát tiež, hoci ho trigger zatiaľ
         // nečíta: keby zápis nižšie zlyhal (napr. pri povinnom potvrdení
         // e-mailu nie je session), súhlas sa aspoň nestratí a dá sa dopárovať.
-        data: {'full_name': fullName, 'newsletter_consent': _newsletterConsent},
+        data: {
+          'full_name': fullName,
+          'newsletter_consent': _newsletterConsent,
+          // Jazyk potvrdzovacieho e-mailu (šablóna v Supabase číta .Data.lang).
+          'lang': _emailLang(),
+        },
+        emailRedirectTo: _emailConfirmedRedirect(),
       );
       if (!mounted) return;
       if (response.user == null) {

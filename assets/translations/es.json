@@ -192,7 +192,7 @@
   "register_failed_retry": "El registro falló. Inténtalo de nuevo más tarde.",
   "login_failed": "El inicio de sesión falló.",
   "user_exists": "Ya existe un usuario con este correo.",
-  "email_not_confirmed": "La dirección de correo no ha sido confirmada. Revisa tu bandeja y confirma el registro.",
+  "email_not_confirmed": "Tu correo aún no está confirmado. Te hemos enviado un nuevo enlace de confirmación: ábrelo y luego inicia sesión.",
   "slider_subtitle_god_word": "en forma de Lectio divina",
   "slider_subtitle_silencio": "Silenciarse y preparar el corazón ...",
   "slider_subtitle_lectio": "Lectura del texto seleccionado...",
