@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -482,6 +484,8 @@ class _PotulkyAudioButtonState extends State<PotulkyAudioButton> {
 }
 
 /// Pásik tajnej vety — 27 políčok, odhalené písmená zlatom (hebrejčina sprava).
+/// Písmená predošlých dní (pred dnešným) sú v ukážke rozmazané — dieťa ich
+/// „už má“, ale v ukážke ich ešte nevidí ostro.
 class VerseStrip extends StatelessWidget {
   final PotulkyDay day;
   final Set<int> revealed;
@@ -497,6 +501,7 @@ class VerseStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final letters = day.verseLetters;
     final muted = HomeV2.textMuted(context);
+    final earlier = day.letter.position - 1;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       decoration: BoxDecoration(
@@ -520,7 +525,7 @@ class VerseStrip extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                '${revealed.length}/${day.charCount}',
+                '${earlier + revealed.length}/${day.charCount}',
                 style: TextStyle(
                   color: muted,
                   fontSize: 12.5,
@@ -548,6 +553,9 @@ class VerseStrip extends StatelessWidget {
   }
 
   Widget _cell(BuildContext context, String ch, int pos) {
+    if (pos < day.letter.position && !revealed.contains(pos)) {
+      return _blurredCell(ch);
+    }
     final on = revealed.contains(pos);
     final isFlash = flash == pos;
     return AnimatedScale(
@@ -583,6 +591,27 @@ class VerseStrip extends StatelessWidget {
                   color: HomeV2.textMuted(context).withValues(alpha: 0.5),
                 ),
               ),
+      ),
+    );
+  }
+
+  /// Písmeno predošlého dňa — zlaté, ale rozmazané (ukážka).
+  Widget _blurredCell(String ch) {
+    return Container(
+      width: 28,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: PotulkyColors.gold.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(sigmaX: 2.2, sigmaY: 2.2),
+        child: Text(
+          ch,
+          textScaler: TextScaler.noScaling,
+          style: hebrewStyle(size: 19, color: Colors.white),
+        ),
       ),
     );
   }
