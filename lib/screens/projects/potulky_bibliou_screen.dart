@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../shared/app_spacing.dart';
 import '../../widgets/donation/campaign_rewards_section.dart';
+import '../../potulky/screens/potulky_demo_screen.dart';
 import '../../widgets/home_v2/home_v2_tokens.dart';
 import '../donation_screen.dart';
 import 'project_widgets.dart';
@@ -42,6 +43,42 @@ class PotulkyBibliouScreen extends StatelessWidget {
             imageAsset: 'assets/images/potulky_hero.webp',
           ),
 
+          // Ukážkový deň (Abrahám) — zatiaľ len v slovenčine.
+          if (context.locale.languageCode == 'sk')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                0,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const PotulkyDemoScreen(),
+                      settings: const RouteSettings(name: '/potulky/demo'),
+                    ),
+                  ),
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 20),
+                  label: Text('potulky.try_demo'.tr()),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: HomeV2.iconAccent(context),
+                    side: BorderSide(color: HomeV2.iconAccent(context)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           const SizedBox(height: AppSpacing.xl),
           const LiveProjectFundingBar(
             slug: 'potulky',

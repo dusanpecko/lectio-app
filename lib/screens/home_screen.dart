@@ -11,6 +11,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../bible/bible_repository.dart';
 import '../bible/screens/bible_home_screen.dart';
+import '../potulky/potulky_service.dart';
+import '../potulky/screens/potulky_demo_screen.dart';
 import '../models/podcast_episode.dart';
 import '../models/spiritual_exercise.dart';
 import '../services/actio_service.dart';
@@ -130,6 +132,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   String? _avatarUrl;
   bool _isSupporter = false;
+
+  /// Ukážka Potuliek (SK) už prejdená → karta „Pozrieť znova“.
+  bool _potulkyDemoDone = false;
   String? _supportTier; // tier predplatného → farba prstenca okolo avatara
   bool _canViewDocuments = false;
   bool _isAdmin =
@@ -182,6 +187,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
     _checkHeroNudges();
     _initConnectivity();
+    _loadPotulkyDemoState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _maybeStartCoachMarks();
       // Home je nasadený ako root → bezpečné otvoriť Lectio z widgetu
@@ -189,6 +195,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       HomeWidgetService.markHomeReady();
       _maybeShowInbox();
     });
+  }
+
+  Future<void> _loadPotulkyDemoState() async {
+    final done = await PotulkyService.instance.isCompleted();
+    if (mounted && done != _potulkyDemoDone) {
+      setState(() => _potulkyDemoDone = done);
+    }
+  }
+
+  Future<void> _openPotulkyDemo() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const PotulkyDemoScreen(),
+        settings: const RouteSettings(name: '/potulky/demo'),
+      ),
+    );
+    _loadPotulkyDemoState();
   }
 
   /// Inbox popup — po dosadnutí home. Krátke oneskorenie, aby sa nekrížil
@@ -217,7 +241,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.didChangeAppLifecycleState(state);
     if (state != AppLifecycleState.resumed) return;
     final now = DateTime.now();
-    final dayChanged = now.year != _loadedDay.year ||
+    final dayChanged =
+        now.year != _loadedDay.year ||
         now.month != _loadedDay.month ||
         now.day != _loadedDay.day;
     if (dayChanged && mounted) {
@@ -257,6 +282,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           subtitle: tr('bible_module.tile_subtitle'),
           onTap: () => _push(const BibleHomeScreen(), '/bible'),
         ),
+      // Potulky s Bibliou — ukážkový deň (Abrahám), zatiaľ len SK.
+      if (_hasBible)
+        FeaturedProjectCard(
+          imageAsset: 'assets/images/potulky_hero.webp',
+          height: cardH,
+          icon: _potulkyDemoDone
+              ? Icons.check_circle_rounded
+              : Icons.auto_awesome_rounded,
+          badge: tr('potulky.tile_badge'),
+          title: tr('potulky.title'),
+          subtitle: _potulkyDemoDone
+              ? tr('potulky.tile_subtitle_done')
+              : tr('potulky.tile_subtitle'),
+          onTap: _openPotulkyDemo,
+        ),
       FeaturedProjectCard(
         imageAsset: 'assets/images/potulky_hero.webp',
         height: cardH,
@@ -264,8 +304,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         badge: tr('projects.support_button'),
         title: tr('projects.potulky.hero_title'),
         subtitle: tr('projects.potulky.hero_badge'),
-        onTap: () =>
-            _push(const PotulkyBibliouScreen(), '/potulky-bibliou'),
+        onTap: () => _push(const PotulkyBibliouScreen(), '/potulky-bibliou'),
       ),
       FeaturedProjectCard(
         imageAsset: 'assets/images/course.webp',
@@ -337,10 +376,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           product: product,
           locale: context.locale.languageCode,
           height: cardH,
-          onTap: () => _push(
-            ProductDetailScreen(product: product),
-            '/shop-product',
-          ),
+          onTap: () =>
+              _push(ProductDetailScreen(product: product), '/shop-product'),
         ),
     ];
 
@@ -1211,10 +1248,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       // pozadí a hodiny ani wifi nebolo vidieť.
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness:
-            HomeV2.isDark(context) ? Brightness.light : Brightness.dark,
-        statusBarBrightness:
-            HomeV2.isDark(context) ? Brightness.dark : Brightness.light,
+        statusBarIconBrightness: HomeV2.isDark(context)
+            ? Brightness.light
+            : Brightness.dark,
+        statusBarBrightness: HomeV2.isDark(context)
+            ? Brightness.dark
+            : Brightness.light,
       ),
       child: Scaffold(
         backgroundColor: HomeV2.background(context),
