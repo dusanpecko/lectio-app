@@ -11,6 +11,7 @@ import '../../screens/auth_screen.dart';
 import '../../screens/donation_screen.dart';
 import '../../screens/lectio_screen.dart';
 import '../../services/media_player_bus.dart';
+import '../../services/umami_analytics_service.dart';
 import '../../shared/app_spacing.dart';
 import '../../widgets/home_v2/home_v2_tokens.dart';
 import '../bible_bookmarks.dart';
@@ -292,7 +293,20 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     _playChapter(nb, nc, toggle: false);
   }
 
+  /// Umami `bible_audio_gift`: kto narazil na darčekový panel audia a čo urobil.
+  /// reason = login (neprihlásený) | support (bez predplatného);
+  /// action = shown | support | login | close.
+  void _trackGift(String reason, String action) {
+    UmamiAnalyticsService().trackEvent(
+      'bible_audio_gift',
+      eventData: {'reason': reason, 'action': action},
+    );
+  }
+
   void _showAudioGift(bool needsLogin) {
+    final reason = needsLogin ? 'login' : 'support';
+    var acted = false;
+    _trackGift(reason, 'shown');
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: HomeV2.card(context),
@@ -330,6 +344,8 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                 icon: const Icon(Icons.favorite_rounded),
                 label: Text(tr('bible_module.audio_support')),
                 onPressed: () {
+                  acted = true;
+                  _trackGift(reason, 'support');
                   Navigator.pop(ctx);
                   Navigator.push(
                     context,
@@ -344,6 +360,8 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                 const SizedBox(height: AppSpacing.sm),
                 TextButton(
                   onPressed: () {
+                    acted = true;
+                    _trackGift(reason, 'login');
                     Navigator.pop(ctx);
                     Navigator.push(
                       context,
@@ -360,7 +378,9 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      if (!acted) _trackGift(reason, 'close');
+    });
   }
 
   // ── Akcie verša ──────────────────────────────────────────────────────────
