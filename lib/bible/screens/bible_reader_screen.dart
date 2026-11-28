@@ -350,7 +350,8 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const DonationScreen(),
+                      builder: (_) =>
+                          const DonationScreen(origin: 'bible_audio'),
                       settings: const RouteSettings(name: '/donation'),
                     ),
                   );

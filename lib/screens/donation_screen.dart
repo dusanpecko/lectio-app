@@ -32,7 +32,16 @@ class DonationScreen extends StatefulWidget {
   final String? campaign; // slug, napr. 'potulky' / 'kurz_lectio'
   final String? campaignTitle; // názov pre banner
 
-  const DonationScreen({super.key, this.campaign, this.campaignTitle});
+  /// Odkiaľ darca prišiel (napr. 'bible_audio') — len štatistika, obrazovku
+  /// nemení (na rozdiel od [campaign] = účelový dar). Ide do Mollie metadata.
+  final String? origin;
+
+  const DonationScreen({
+    super.key,
+    this.campaign,
+    this.campaignTitle,
+    this.origin,
+  });
 
   @override
   State<DonationScreen> createState() => _DonationScreenState();
@@ -209,7 +218,11 @@ class _DonationScreenState extends State<DonationScreen> {
     _molliePaymentId = null;
 
     if (mounted) {
-      _snack('donation.payment_verifying'.tr(), color: _primaryLight, seconds: 3);
+      _snack(
+        'donation.payment_verifying'.tr(),
+        color: _primaryLight,
+        seconds: 3,
+      );
     }
 
     final outcome = await PaymentStatusService.instance.waitForOutcome(
@@ -229,7 +242,11 @@ class _DonationScreenState extends State<DonationScreen> {
       case PaymentOutcome.cancelled:
         _snack('donation.payment_cancelled'.tr(), color: _danger, seconds: 5);
       case PaymentOutcome.pending:
-        _snack('donation.payment_pending'.tr(), color: _primaryLight, seconds: 6);
+        _snack(
+          'donation.payment_pending'.tr(),
+          color: _primaryLight,
+          seconds: 6,
+        );
     }
   }
 
@@ -308,6 +325,7 @@ class _DonationScreenState extends State<DonationScreen> {
       'email': user?.email,
       'platform': 'mobile',
       if (widget.campaign != null) 'campaign': widget.campaign,
+      if (widget.origin != null) 'origin': widget.origin,
     });
   }
 
@@ -329,6 +347,7 @@ class _DonationScreenState extends State<DonationScreen> {
       // Bez intervalu backend zakladal VŽDY mesačné predplatné, aj pri
       // voľbe „Ročne" (API čaká 'monthly' | 'yearly').
       'interval': interval == 'year' ? 'yearly' : 'monthly',
+      if (widget.origin != null) 'origin': widget.origin,
     });
   }
 
@@ -539,7 +558,11 @@ class _DonationScreenState extends State<DonationScreen> {
               color: Colors.white.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(HomeV2.radiusSm),
             ),
-            child: const Icon(Icons.flag_rounded, color: Colors.white, size: 22),
+            child: const Icon(
+              Icons.flag_rounded,
+              color: Colors.white,
+              size: 22,
+            ),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -558,7 +581,11 @@ class _DonationScreenState extends State<DonationScreen> {
                 const SizedBox(height: 3),
                 Text(
                   widget.campaignTitle ?? '',
-                  style: HomeV2.serifTitle(context, size: 19, color: Colors.white),
+                  style: HomeV2.serifTitle(
+                    context,
+                    size: 19,
+                    color: Colors.white,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
