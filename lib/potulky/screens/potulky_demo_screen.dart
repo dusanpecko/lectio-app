@@ -49,6 +49,7 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
   bool _loading = true;
   bool _completedBefore = false;
   _Step _step = _Step.home;
+  bool _introChecked = false;
 
   @override
   void initState() {
@@ -80,6 +81,24 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
       _day = fresh ?? _day;
       _loading = false;
     });
+    _maybeAutoIntro();
+  }
+
+  /// Pri prvom otvorení ukážky sa úvodné video série spustí samo
+  /// (po čerstvom načítaní dňa, aby URL nebola zo zastaranej cache).
+  Future<void> _maybeAutoIntro() async {
+    final url = _day?.introVideoUrl;
+    if (_introChecked || url == null) return;
+    _introChecked = true;
+    if (await _service.isIntroSeen() || !mounted) return;
+    await _openIntro();
+  }
+
+  Future<void> _openIntro() async {
+    final url = _day?.introVideoUrl;
+    if (url == null) return;
+    await openPotulkyVideo(context, url: url, title: tr('potulky.watch_intro'));
+    await _service.markIntroSeen();
   }
 
   void _go(_Step s) {
@@ -333,6 +352,7 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
           day: day,
           completedBefore: _completedBefore,
           onStart: () => _go(_Step.welcome),
+          onIntro: day.introVideoUrl == null ? null : _openIntro,
         );
       case _Step.welcome:
         return _WelcomeStep(day: day, onNext: () => _go(_Step.game));
@@ -374,10 +394,12 @@ class _HomeStep extends StatelessWidget {
   final PotulkyDay day;
   final bool completedBefore;
   final VoidCallback onStart;
+  final VoidCallback? onIntro;
   const _HomeStep({
     required this.day,
     required this.completedBefore,
     required this.onStart,
+    this.onIntro,
   });
 
   @override
@@ -404,6 +426,19 @@ class _HomeStep extends StatelessWidget {
             day: day,
             revealed: completedBefore ? {day.letter.position} : const {},
           ),
+          if (onIntro != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            // Nenápadné sekundárne tlačidlo — úvod série kedykoľvek znova.
+            Align(
+              alignment: Alignment.centerLeft,
+              child: BiblePill(
+                label: tr('potulky.watch_intro'),
+                icon: Icons.play_circle_rounded,
+                selected: false,
+                onTap: onIntro!,
+              ),
+            ),
+          ],
         ],
       ),
       right: Column(

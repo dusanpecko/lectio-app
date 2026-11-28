@@ -11,6 +11,7 @@ Future<void> openPotulkyVideo(
   BuildContext context, {
   required String url,
   required String title,
+  bool autoplay = true,
 }) {
   return Navigator.of(context).push(
     PageRouteBuilder<void>(
@@ -18,7 +19,8 @@ Future<void> openPotulkyVideo(
       settings: const RouteSettings(name: '/potulky/video'),
       transitionDuration: const Duration(milliseconds: 220),
       reverseTransitionDuration: const Duration(milliseconds: 180),
-      pageBuilder: (_, _, _) => _FullscreenVideo(url: url, title: title),
+      pageBuilder: (_, _, _) =>
+          _FullscreenVideo(url: url, title: title, autoplay: autoplay),
       transitionsBuilder: (_, anim, _, child) =>
           FadeTransition(opacity: anim, child: child),
     ),
@@ -28,7 +30,12 @@ Future<void> openPotulkyVideo(
 class _FullscreenVideo extends StatefulWidget {
   final String url;
   final String title;
-  const _FullscreenVideo({required this.url, required this.title});
+  final bool autoplay;
+  const _FullscreenVideo({
+    required this.url,
+    required this.title,
+    required this.autoplay,
+  });
 
   @override
   State<_FullscreenVideo> createState() => _FullscreenVideoState();
@@ -75,6 +82,8 @@ class _FullscreenVideoState extends State<_FullscreenVideo> {
                           url: widget.url,
                           accent: HomeV2.primary,
                           title: widget.title,
+                          // Na celú obrazovku sa video otvára ťuknutím → hneď hrá.
+                          autoplay: widget.autoplay,
                         ),
                       ),
                     );

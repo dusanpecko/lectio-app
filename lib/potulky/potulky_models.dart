@@ -127,6 +127,9 @@ class PotulkyDay {
   final String verse;
   final String verseRef;
   final int charCount;
+
+  /// Úvodné video série (~1 min) — voliteľné.
+  final String? introVideoUrl;
   final int dayNumber;
   final String slug;
   final String name;
@@ -166,6 +169,7 @@ class PotulkyDay {
     required this.verse,
     required this.verseRef,
     required this.charCount,
+    required this.introVideoUrl,
     required this.dayNumber,
     required this.slug,
     required this.name,
@@ -224,6 +228,7 @@ class PotulkyDay {
       verse: _s(series['verse']),
       verseRef: _s(series['verse_ref']),
       charCount: _i(series['char_count'], 27),
+      introVideoUrl: _sn(series['intro_video_url']),
       dayNumber: _i(j['day_number'], 1),
       slug: _s(j['slug']),
       name: _s(j['name']),

@@ -15,6 +15,7 @@ class PotulkyService {
 
   static const _kCache = 'potulky.demo.json';
   static const _kDone = 'potulky.demo.completed';
+  static const _kIntroSeen = 'potulky.intro_seen';
 
   String get _baseUrl =>
       dotenv.env['NEXT_PUBLIC_BACKEND_URL'] ?? 'https://www.lectio.one';
@@ -69,5 +70,16 @@ class PotulkyService {
   Future<void> markCompleted() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kDone, true);
+  }
+
+  /// Úvodné video série už bolo pozreté (pri prvom otvorení sa spustí samo).
+  Future<bool> isIntroSeen() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kIntroSeen) ?? false;
+  }
+
+  Future<void> markIntroSeen() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kIntroSeen, true);
   }
 }

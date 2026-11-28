@@ -165,11 +165,16 @@ class InAppVideo extends StatefulWidget {
     required this.url,
     required this.accent,
     this.title,
+    this.autoplay = false,
   });
 
   final String url;
   final Color accent;
   final String? title;
+
+  /// Spustiť hneď bez náhľadu (napr. video na celú obrazovku, ktoré si
+  /// používateľ práve otvoril ťuknutím). Predvolene náhľad + ťuknutie.
+  final bool autoplay;
 
   @override
   State<InAppVideo> createState() => _InAppVideoState();
@@ -183,6 +188,16 @@ class _InAppVideoState extends State<InAppVideo> {
 
   WebViewController? _web;
   VideoPlayerController? _file;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoplay) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_started) _start();
+      });
+    }
+  }
 
   @override
   void dispose() {
