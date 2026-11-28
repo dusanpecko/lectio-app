@@ -393,16 +393,21 @@ class BibleRepository extends ChangeNotifier {
   // ── Audio (predplatitelia) ───────────────────────────────────────────────
 
   Future<BibleAudioResult> audioUrl(String t, String book, int chapter) async {
+    // Pýtame sa servera aj bez prihlásenia — admin môže audio dočasne
+    // otvoriť všetkým (napr. Vianoce); inak server vráti 401 → needsLogin.
     final token = Supabase.instance.client.auth.currentSession?.accessToken;
-    if (token == null || token.isEmpty) {
-      return const BibleAudioResult(BibleAudioStatus.needsLogin);
-    }
     try {
       final uri = Uri.parse(
         '$_baseUrl/api/public/bible/audio',
       ).replace(queryParameters: {'t': t, 'b': book, 'c': '$chapter'});
       final res = await http
-          .get(uri, headers: {'Authorization': 'Bearer $token'})
+          .get(
+            uri,
+            headers: {
+              if (token != null && token.isNotEmpty)
+                'Authorization': 'Bearer $token',
+            },
+          )
           .timeout(const Duration(seconds: 12));
       switch (res.statusCode) {
         case 200:
