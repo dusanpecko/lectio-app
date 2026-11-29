@@ -247,6 +247,17 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
                           ],
                           const SizedBox(height: AppSpacing.xl),
 
+                          // Voľba hlasu navrchu (Dušan 29. 11.) — jediná karta,
+                          // kde sa niečo vyberá, nesmie sa stratiť pod novinkami.
+                          if (_showVoiceChoice)
+                            _VoiceChoiceCard(
+                              value: _voice,
+                              onChanged: (v) {
+                                HapticFeedback.selectionClick();
+                                setState(() => _voice = v);
+                              },
+                            ),
+
                           // Novinky aktuálnej verzie (v11.3)
                           ..._featuresNew.where((f) => _showFeature(f.key)).map(
                                 (f) => _FeatureCard(
@@ -257,15 +268,6 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
                                       'onboarding_update.feat_${f.key}_desc'),
                                 ),
                               ),
-
-                          if (_showVoiceChoice)
-                            _VoiceChoiceCard(
-                              value: _voice,
-                              onChanged: (v) {
-                                HapticFeedback.selectionClick();
-                                setState(() => _voice = v);
-                              },
-                            ),
 
                           // Oddeľovač — novinky predchádzajúcej verzie
                           _SectionDivider(
