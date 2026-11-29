@@ -2197,5 +2197,8 @@
     "next": "Next",
     "watch_intro": "Watch the intro",
     "retry": "Try again"
-  }
+  },
+  "error_loading": "The content could not be loaded. Please try again.",
+  "news_empty": "There is no news yet.",
+  "notes": "Notes"
 }

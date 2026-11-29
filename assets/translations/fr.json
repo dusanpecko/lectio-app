@@ -2056,5 +2056,8 @@
     "results_later": "Les résultats seront publiés à la clôture du vote.",
     "load_error": "Impossible de charger le vote.",
     "submit_error": "Impossible d'enregistrer votre vote."
-  }
+  },
+  "error_loading": "Le contenu n'a pas pu être chargé. Veuillez réessayer.",
+  "news_empty": "Il n'y a pas encore d'actualités.",
+  "notes": "Notes"
 }

@@ -39,6 +39,10 @@ class _ConfessionGateScreenState extends State<ConfessionGateScreen> {
   String? _error;
   bool _busy = false;
 
+  /// Brána sa nahrádza spovednou obrazovkou → ochranu obrazovky NEvypínať,
+  /// preberá ju [ConfessionScreen] (audit 29. 11., F02).
+  bool _handedOver = false;
+
   /// Obsah sa načítava paralelne so zadávaním PIN-u.
   Future<List<ConfessionMirror>>? _mirrorsFuture;
 
@@ -54,7 +58,10 @@ class _ConfessionGateScreenState extends State<ConfessionGateScreen> {
   void dispose() {
     // Ochranu obrazovky vypína až spovedná obrazovka pri svojom dispose;
     // ak používateľ odíde priamo z brány, vypni tu.
-    if (_mode != _GateMode.loading) {
+    // Audit 29. 11. (F02): pri pushReplacement sa dispose brány volá AŽ po
+    // initState spovednej obrazovky — vypnutie tu zrušilo FLAG_SECURE nad
+    // samotnými odpoveďami.
+    if (!_handedOver && _mode != _GateMode.loading) {
       ConfessionVaultService.setSecureScreen(false);
     }
     _pinCtrl.dispose();
@@ -178,6 +185,7 @@ class _ConfessionGateScreenState extends State<ConfessionGateScreen> {
       });
       return;
     }
+    _handedOver = true;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => ConfessionScreen(mirrors: mirrors)),
     );

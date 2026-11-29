@@ -2204,5 +2204,8 @@
     "next": "Ďalej",
     "watch_intro": "Pozrieť úvod",
     "retry": "Skúsiť znova"
-  }
+  },
+  "error_loading": "Obsah sa nepodarilo načítať. Skúste to znova.",
+  "news_empty": "Zatiaľ tu nie sú žiadne novinky.",
+  "notes": "Poznámky"
 }

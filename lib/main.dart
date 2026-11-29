@@ -532,12 +532,8 @@ class _SessionHandlerState extends State<SessionHandler> {
               });
         }
 
-        // Ak sa user odhlásil, deaktivuj FCM token
-        if (data.event == AuthChangeEvent.signedOut) {
-          FcmService.instance.deactivateToken().catchError((error) {
-            _logger.w('Failed to deactivate FCM token on logout: $error');
-          });
-        }
+        // Odpojenie FCM tokenu pri odhlásení robí FcmService (žije stále;
+        // SessionHandler zaniká pri pushAndRemoveUntil — audit F03).
 
         setState(() {
           session = Supabase.instance.client.auth.currentSession;

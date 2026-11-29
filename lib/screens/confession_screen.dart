@@ -153,6 +153,9 @@ class _ConfessionScreenState extends State<ConfessionScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _pageController = PageController();
+    // Ochrana proti screenshotu/nahrávaniu počas celej spovede — obrazovka ju
+    // vlastní sama (vypína ju v dispose), nespolieha sa na bránu.
+    ConfessionVaultService.setSecureScreen(true);
 
     // Nezhasínať obrazovku počas spytovania — rovnaké nastavenie ako Lectio
     // (Nastavenia → „Nezhasínať obrazovku", default zapnuté). Krátky snackbar

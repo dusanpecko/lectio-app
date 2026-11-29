@@ -316,18 +316,38 @@ class ConfessionVaultService {
           return false;
         }
       }
-      // Fallback na starú kópiu: kým presun neprebehne (alebo keď zlyhá),
-      // musí biometria fungovať ďalej — tak sa správala verzia z obchodu.
+      // Kľúč z úložiska viazaného na biometriu (na iOS tu prebehne Face ID).
       String? dekB64;
       try {
         dekB64 = await _bioStorage.read(key: _kDekBio);
       } catch (e) {
+        // Zrušené / neúspešné overenie alebo zneplatnený kľúč → zlyhať
+        // bezpečne. Audit 29. 11. (F01): fallback na starú kópiu tu odomkol
+        // trezor na iOS BEZ overenia.
         appLogger.w('Vault: čítanie z chráneného úložiska padlo: $e');
-      }
-      dekB64 ??= await _storage.read(key: _kDekBio);
-      if (dekB64 == null) {
-        appLogger.w('Vault: overenie prešlo, ale kľúč sa nevrátil zo žiadneho úložiska');
         return false;
+      }
+      if (dekB64 == null) {
+        // Staršia inštalácia, presun ešte neprebehol (počká na PIN): stará
+        // kópia je v bežnom úložisku, ktoré overenie nevynúti — na iOS si ho
+        // preto vyžiadame výslovne (na Androide prebehlo vyššie).
+        final legacy = await _storage.read(key: _kDekBio);
+        if (legacy == null) {
+          appLogger.w('Vault: overenie prešlo, ale kľúč sa nevrátil zo žiadneho úložiska');
+          return false;
+        }
+        if (!Platform.isAndroid) {
+          final ok = await _localAuth.authenticate(
+            localizedReason: localizedReason,
+            biometricOnly: true,
+            persistAcrossBackgrounding: true,
+          );
+          if (!ok) {
+            appLogger.w('Vault: overenie starej kópie neprešlo');
+            return false;
+          }
+        }
+        dekB64 = legacy;
       }
       _dek = SecretKey(base64Decode(dekB64));
       return true;

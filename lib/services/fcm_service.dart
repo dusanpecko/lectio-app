@@ -307,7 +307,16 @@ class FcmService {
 
     // Keď sa zmení prihlásený user, dopíš user_id k tokenu. Jazyk sa berie
     // z `_initLang`, aby odber po zmene jazyka nepoužíval starú hodnotu.
-    Supabase.instance.client.auth.onAuthStateChange.listen((_) async {
+    //
+    // Odhlásenie: najprv odpojiť token od účtu, potom zaregistrovať anonymne.
+    // Audit 29. 11. (F03): odpájanie bolo len v SessionHandleri (main.dart),
+    // ktorý každé prihlásenie cez AuthScreen zahodí (pushAndRemoveUntil) →
+    // po odhlásení telefón dostával notifikácie predchádzajúceho účtu. Táto
+    // služba žije počas celého behu appky, preto je tu.
+    Supabase.instance.client.auth.onAuthStateChange.listen((data) async {
+      if (data.event == AuthChangeEvent.signedOut) {
+        await deactivateToken();
+      }
       await _register(_initLang ?? appLangCode);
     });
   }

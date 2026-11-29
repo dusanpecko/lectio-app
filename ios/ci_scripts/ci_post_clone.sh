@@ -43,14 +43,20 @@ cd "$CI_PRIMARY_REPOSITORY_PATH"
 #   lokálne: base64 -i .env | pbcopy
 #   App Store Connect → Xcode Cloud → Workflow → Environment Variables
 #   → pridaj DOTENV_BASE64 (Secret ✓) a vlož skopírovanú hodnotu.
-if [ -n "$DOTENV_BASE64" ]; then
-    echo "Writing .env from DOTENV_BASE64..."
-    echo "$DOTENV_BASE64" | base64 --decode > .env
-else
-    echo "⚠️  DOTENV_BASE64 NIE JE nastavené — vytváram PRÁZDNY .env."
-    echo "⚠️  Build prejde, ale appka pri štarte ukáže 'Konfigurácia chýba'!"
-    touch .env
+# Audit 29. 11. (F17): bez konfigurácie build ZLYHÁ — predtým prešiel s prázdnym
+# .env a appka v obchode by pri štarte ukázala „Konfigurácia chýba“.
+if [ -z "$DOTENV_BASE64" ]; then
+    echo "❌ DOTENV_BASE64 NIE JE nastavené — build zastavený (appka by bez .env nefungovala)."
+    exit 1
 fi
+echo "Writing .env from DOTENV_BASE64..."
+echo "$DOTENV_BASE64" | base64 --decode > .env
+for key in SUPABASE_URL SUPABASE_ANON_KEY; do
+    if ! grep -Eq "^${key}=.+" .env; then
+        echo "❌ .env z DOTENV_BASE64 nemá povinnú hodnotu ${key} — build zastavený."
+        exit 1
+    fi
+done
 
 # ---- Flutter pub get ----
 echo "Running flutter pub get..."

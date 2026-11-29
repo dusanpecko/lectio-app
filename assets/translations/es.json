@@ -2056,5 +2056,8 @@
     "results_later": "Los resultados se publicarán al cerrar la votación.",
     "load_error": "No se pudo cargar la votación.",
     "submit_error": "No se pudo guardar tu voto."
-  }
+  },
+  "error_loading": "No se pudo cargar el contenido. Inténtalo de nuevo.",
+  "news_empty": "Todavía no hay novedades.",
+  "notes": "Notas"
 }
