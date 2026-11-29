@@ -32,6 +32,19 @@ class _WhatsNewVideoScreenState extends State<WhatsNewVideoScreen> {
   bool _failed = false;
   final _opened = DateTime.now();
 
+  /// Najďalej pozreté miesto (%) a či video dobehlo — z Vimeo Player API
+  /// (kanál `Progress`) alebo z video_player pri priamom súbore.
+  int _furthestPercent = 0;
+  bool _ended = false;
+
+  void _onProgress(int percent, {bool ended = false}) {
+    if (percent > _furthestPercent) _furthestPercent = percent.clamp(0, 100);
+    if (ended) {
+      _ended = true;
+      _furthestPercent = 100;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -68,10 +81,23 @@ class _WhatsNewVideoScreenState extends State<WhatsNewVideoScreen> {
       if (c.platform is AndroidWebViewController) {
         (c.platform as AndroidWebViewController).setMediaPlaybackRequiresUserGesture(false);
       }
-      c.loadHtmlString(
-        _src.iframeHtmlFor(_src.embedUrlFor(muted: widget.muted, clean: true)),
-        baseUrl: kEmbedBaseUrl,
-      );
+      final embed = _src.embedUrlFor(muted: widget.muted, clean: true);
+      if (_src.kind == VideoKind.vimeo) {
+        // Vimeo Player API → priebeh do appky (Umami: koľko % pozreli).
+        c.addJavaScriptChannel(
+          'Progress',
+          onMessageReceived: (m) {
+            if (m.message == 'ended') {
+              _onProgress(100, ended: true);
+            } else {
+              _onProgress(int.tryParse(m.message) ?? 0);
+            }
+          },
+        );
+        c.loadHtmlString(_vimeoHtml(embed!), baseUrl: kEmbedBaseUrl);
+      } else {
+        c.loadHtmlString(_src.iframeHtmlFor(embed), baseUrl: kEmbedBaseUrl);
+      }
       _web = c;
     } catch (e) {
       appLogger.e('WhatsNewVideo: init webview zlyhal', error: e);
@@ -83,6 +109,13 @@ class _WhatsNewVideoScreenState extends State<WhatsNewVideoScreen> {
     try {
       final c = VideoPlayerController.networkUrl(Uri.parse(_src.url));
       await c.initialize();
+      c.addListener(() {
+        final v = c.value;
+        final total = v.duration.inMilliseconds;
+        if (total <= 0) return;
+        final pct = (v.position.inMilliseconds * 100 / total).round();
+        _onProgress(pct, ended: v.isCompleted);
+      });
       if (widget.muted) await c.setVolume(0);
       await c.play();
       _file = c;
@@ -95,11 +128,16 @@ class _WhatsNewVideoScreenState extends State<WhatsNewVideoScreen> {
 
   @override
   void dispose() {
-    // Ako dlho mal človek video otvorené (sekundy, zaokrúhlené na 5 s).
+    // Koľko z videa pozreli (najďalšie miesto, zaokrúhlené na 10 %), či
+    // dobehlo do konca a ako dlho bolo otvorené (zaokrúhlené na 5 s).
     final secs = DateTime.now().difference(_opened).inSeconds;
     UmamiAnalyticsService().trackEvent(
       'whats_new_video',
-      eventData: {'action': 'close', 'seconds': (secs ~/ 5) * 5},
+      eventData: {
+        'action': _ended ? 'finished' : 'close',
+        'percent': (_furthestPercent ~/ 10) * 10,
+        'seconds': (secs ~/ 5) * 5,
+      },
     );
     _file?.dispose();
     super.dispose();
@@ -157,3 +195,34 @@ class _WhatsNewVideoScreenState extends State<WhatsNewVideoScreen> {
     );
   }
 }
+
+/// Stránka s Vimeo embedom + Player API: posiela do appky percentá pozretia
+/// (každých 5 %) a koniec videa cez JavaScript kanál `Progress`.
+String _vimeoHtml(String embedUrl) => '''
+<!DOCTYPE html>
+<html><head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+  html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
+  iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+</style>
+<script src="https://player.vimeo.com/api/player.js"></script>
+</head><body>
+<iframe id="v" src="$embedUrl"
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        allowfullscreen></iframe>
+<script>
+  (function () {
+    try {
+      var last = -1;
+      var player = new Vimeo.Player(document.getElementById('v'));
+      player.on('timeupdate', function (d) {
+        var p = Math.floor(d.percent * 100 / 5) * 5;
+        if (p > last) { last = p; Progress.postMessage(String(p)); }
+      });
+      player.on('ended', function () { Progress.postMessage('ended'); });
+    } catch (e) {}
+  })();
+</script>
+</body></html>
+''';

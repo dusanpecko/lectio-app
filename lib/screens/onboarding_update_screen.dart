@@ -82,7 +82,14 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
           .maybeSingle()
           .timeout(const Duration(seconds: 6));
       final url = (row?['url'] as String?)?.trim();
-      if (mounted && url != null && url.isNotEmpty) setState(() => _videoUrl = url);
+      if (mounted && url != null && url.isNotEmpty) {
+        setState(() => _videoUrl = url);
+        // Menovateľ pre „koľkí z tých, čo tlačidlo videli, video otvorili“.
+        UmamiAnalyticsService().trackEvent(
+          'whats_new_video',
+          eventData: {'action': 'shown', 'source': widget.fromAbout ? 'about' : 'whats_new'},
+        );
+      }
     } catch (e) {
       // Offline / chyba → bez tlačidla, obrazovka funguje ďalej.
       appLogger.d('Čo je nové: video sa nenačítalo: $e');
@@ -220,20 +227,22 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
                           ),
                           if (_videoUrl != null) ...[
                             const SizedBox(height: AppSpacing.lg),
-                            FilledButton.icon(
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
                               onPressed: _playVideo,
                               icon: const Icon(Icons.play_circle_fill_rounded),
                               label: Text(tr('onboarding_update.video_button')),
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppColors.primary,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.xl,
-                                  vertical: AppSpacing.md,
+                                  vertical: AppSpacing.lg,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(AppRadius.full),
                                 ),
                               ),
+                            ),
                             ),
                           ],
                           const SizedBox(height: AppSpacing.xl),
