@@ -229,11 +229,11 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
       final t = fromVerse != null ? _timeOf(id, fromVerse) : null;
       if (t != null) {
         await _bus.seek(Duration(milliseconds: (t * 1000).round()));
-        if (!_bus.isPlaying) await _bus.toggle(id: id, url: 'cached');
+        if (!_bus.isPlaying) await _bus.togglePlayPause();
         return;
       }
       if (toggle && fromVerse == null) {
-        await _bus.toggle(id: id, url: 'cached');
+        await _bus.togglePlayPause();
         return;
       }
     }
@@ -740,10 +740,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
             : (_bus.currentId?.startsWith('bible:') ?? false)
             ? _AudioBar(
                 palette: p,
-                onToggle: () {
-                  final id = _bus.currentId!;
-                  _bus.toggle(id: id, url: 'cached');
-                },
+                onToggle: _bus.togglePlayPause,
                 // Zastaví audio a zavrie lištu (bus.stop zruší aktuálne médium).
                 onClose: () {
                   _queue.stop();

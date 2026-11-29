@@ -121,6 +121,15 @@ class MediaPlayerBus extends ChangeNotifier {
     String? contentId,
     String? language,
   }) async {
+    // Len skutočná adresa (http/https) alebo lokálny súbor. 29. 11. na Pixeli:
+    // karta Biblie poslala náhradnú URL 'cached' pre médium, ktoré už medzitým
+    // nebolo aktuálne → prehrávač sa pokúsil načítať „cached“ a ostal rozbitý.
+    final uri = Uri.tryParse(url);
+    final validUrl = uri != null &&
+        ((uri.hasScheme && uri.host.isNotEmpty) || url.startsWith('/') || uri.scheme == 'file');
+    if (!validUrl) {
+      throw ArgumentError('MediaPlayerBus: neplatná URL média „$url“ (id $id)');
+    }
     _endSession(); // iné médium = koniec predošlej relácie
     _currentId = id;
     _contentType = contentType;
@@ -208,6 +217,34 @@ class MediaPlayerBus extends ChangeNotifier {
     }
   }
 
+  /// Pauza / pokračovanie toho, čo práve hrá — bez id a URL (karta Biblie na
+  /// home, lišta čítačky). Nič nenačítava, takže sa nedá „prepnúť“ na iné
+  /// médium so zlou adresou.
+  Future<void> togglePlayPause() async {
+    if (_currentId == null) return;
+    try {
+      if (_player.playing &&
+          _player.processingState != ProcessingState.completed) {
+        await _player.pause().timeout(
+          const Duration(seconds: 3),
+          onTimeout: () => appLogger.w('🎧 togglePlayPause: pauza nevrátila do 3 s'),
+        );
+      } else {
+        await AudioExclusive.acquire(_player);
+        _clearFinished();
+        if (_player.processingState == ProcessingState.completed) {
+          await _player.seek(Duration.zero);
+        }
+        _beginSession();
+        unawaited(_player.play().catchError(
+          (Object e) => appLogger.e('❌ MediaPlayerBus.togglePlayPause: $e'),
+        ));
+      }
+    } catch (e) {
+      appLogger.e('❌ MediaPlayerBus.togglePlayPause: $e');
+    }
+  }
+
   /// Vždy spustí (re-štartne) dané médium — pre kapitoly, dots, prev/next a
   /// automatické prehranie ďalšej kapitoly. [start] = od tejto pozície
   /// (Biblia: „Vypočuť“ od verša).
@@ -240,7 +277,11 @@ class MediaPlayerBus extends ChangeNotifier {
       await AudioExclusive.acquire(_player);
       _clearFinished();
       _beginSession();
-      await _player.play();
+      // Bez await: Future z just_audio play() skončí až pri pauze/stope, takže
+      // volajúci (fronta kapitol Biblie) by visel celé prehrávanie.
+      unawaited(_player.play().catchError(
+        (Object e) => appLogger.e('❌ MediaPlayerBus.play: $e'),
+      ));
     } catch (e) {
       appLogger.e('❌ MediaPlayerBus.play: $e');
     }

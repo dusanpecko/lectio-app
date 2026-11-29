@@ -109,7 +109,7 @@ class BibleNowPlayingCard extends StatelessWidget {
                       customBorder: const CircleBorder(),
                       onTap: () {
                         HapticFeedback.lightImpact();
-                        bus.toggle(id: id, url: 'cached');
+                        bus.togglePlayPause();
                       },
                       child: Padding(
                         padding: const EdgeInsets.all(12),
