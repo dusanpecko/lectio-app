@@ -353,8 +353,13 @@ class MediaPlayerBus extends ChangeNotifier {
   /// Variant pre analytiku: `lectio_audio_<id>_<long|short>` → long/short,
   /// `podcast_<id>` → podcast, audio jedného kroku lectia (`*_audio`) → step,
   /// inak typ obsahu (rosary, news, …).
+  @visibleForTesting
+  static String variantOfForTest(String id) => _variantOf(id, null);
+
   static String _variantOf(String id, String? contentType) {
-    if (id.startsWith('lectio_audio_')) return id.split('_').last;
+    // lectio_audio_<id>_<variant>; variant môže mať podčiarnik (long_1v).
+    final combined = RegExp(r'^lectio_audio_[^_]+_(.+)$').firstMatch(id);
+    if (combined != null) return combined.group(1)!;
     if (id.startsWith('podcast_')) return 'podcast';
     if (contentType == 'lectio' && id.endsWith('_audio')) return 'step';
     return contentType ?? 'other';

@@ -31,12 +31,14 @@ class DailyPodcastCard extends StatelessWidget {
   final EdgeInsetsGeometry margin;
 
   /// Režim prehrávania „celého Lectio" audia (Nastavenia → Lectio audio):
-  /// `'long'` = jeden hlas + hudba (default), `'short'` = jeden hlas bez hudby,
-  /// `'duo'` = muž + žena + hudba (viď LectioAudioMode).
+  /// `'long'` = s hudbou (default), `'short'` = bez hudby (viď LectioAudioMode).
   /// Tlačidlo prehráva kombinovaný súbor z [PodcastEpisode.fullLongAudio] /
   /// [PodcastEpisode.fullShortAudio]; samotný podcast ostáva len na Spotify.
   /// Ak kombinovaný súbor chýba, padne späť na podcast audio.
   final String audioMode;
+
+  /// Jeden hlas namiesto muža + ženy (Nastavenia, 11.3).
+  final bool oneVoice;
 
   const DailyPodcastCard({
     super.key,
@@ -46,10 +48,11 @@ class DailyPodcastCard extends StatelessWidget {
     this.dense = false,
     this.margin = const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
     this.audioMode = 'long',
+    this.oneVoice = false,
   });
 
   /// Vyberie audio, ktoré sa má v appke prehrať (viď [PodcastEpisode.resolveAudio]).
-  ({String url, String variant}) _resolveAudio() => episode.resolveAudio(audioMode);
+  ({String url, String variant}) _resolveAudio() => episode.resolveAudio(audioMode, oneVoice: oneVoice);
 
   static String _fmt(Duration d) {
     final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');

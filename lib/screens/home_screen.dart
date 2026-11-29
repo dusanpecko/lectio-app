@@ -116,6 +116,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _loadingPodcast = true;
   // Režim „celého Lectio" audia (Nastavenia): 'long' (default) / 'short' / 'duo'.
   String _lectioAudioMode = 'long';
+  bool _oneVoice = false;
 
   String? _actio;
   bool _loadingActio = true;
@@ -632,11 +633,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted) setState(() => _loadingPodcast = true);
     final prefs = await SharedPreferences.getInstance();
     final mode = LectioAudioMode.normalize(prefs.getString(LectioAudioMode.prefKey));
+    final oneVoice = LectioAudioMode.normalizeVoice(prefs.getString(LectioAudioMode.voicePrefKey)) == LectioAudioMode.one;
     final ep = await PodcastService.instance.fetchTodaysEpisode(_localeCode);
     if (!mounted) return;
     setState(() {
       _podcast = ep;
       _lectioAudioMode = mode;
+      _oneVoice = oneVoice;
       _loadingPodcast = false;
     });
   }
@@ -1438,6 +1441,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           onSpotify: hasSpotify ? _openSpotify : null,
           margin: EdgeInsets.zero,
           audioMode: _lectioAudioMode,
+          oneVoice: _oneVoice,
         ),
         radius: HomeV2.radius,
         targetPadding: EdgeInsets.zero,

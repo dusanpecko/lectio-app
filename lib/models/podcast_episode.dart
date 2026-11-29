@@ -82,37 +82,31 @@ class PodcastEpisode {
         'lectio_source_id': lectioSourceId,
       };
 
-  /// Vyberie audio „celého Lectio" podľa režimu z Nastavení
-  /// (`lectio_audio_mode`, viď [LectioAudioMode]):
-  ///  - `'long'`  = jeden hlas + hudba (default),
-  ///  - `'short'` = jeden hlas bez hudby,
-  ///  - `'duo'`   = muž + žena + hudba.
-  /// Chýbajúci variant nahradí najbližší (najprv iný hlas, potom iná hudba),
-  /// posledná možnosť je podcast. `variant` je súčasťou ID média.
-  ({String url, String variant}) resolveAudio(String mode) {
-    bool ok(String? u) => u != null && u.trim().isNotEmpty;
-    final candidates = switch (LectioAudioMode.normalize(mode)) {
-      LectioAudioMode.short => [
-          (fullShortAudio1v, 'short_1v'),
-          (fullShortAudio, 'short'),
-          (fullLongAudio1v, 'long_1v'),
-          (fullLongAudio, 'long'),
-        ],
-      LectioAudioMode.duo => [
-          (fullLongAudio, 'long'),
-          (fullShortAudio, 'short'),
-          (fullLongAudio1v, 'long_1v'),
-          (fullShortAudio1v, 'short_1v'),
-        ],
-      _ => [
-          (fullLongAudio1v, 'long_1v'),
-          (fullLongAudio, 'long'),
-          (fullShortAudio1v, 'short_1v'),
-          (fullShortAudio, 'short'),
-        ],
-    };
-    for (final (url, variant) in candidates) {
-      if (ok(url)) return (url: url!.trim(), variant: variant);
+  /// Vyberie audio „celého Lectio" podľa Nastavení (viď [LectioAudioMode]):
+  /// [music] = `'long'` (s hudbou) / `'short'` (bez hudby), [oneVoice] = jeden
+  /// hlas namiesto muža + ženy. Chýbajúci variant nahradí najbližší — najprv
+  /// iný hlas pri rovnakej hudbe, potom iná hudba; posledná možnosť je podcast.
+  /// `variant` (long / short / long_1v / short_1v) je súčasťou ID média a ide
+  /// do Umami (audio_start / audio_finish).
+  ({String url, String variant}) resolveAudio(String music, {bool oneVoice = false}) {
+    final m = LectioAudioMode.normalize(music);
+    final otherM = m == LectioAudioMode.long ? LectioAudioMode.short : LectioAudioMode.long;
+    String? urlOf(String music, bool one) => switch ((music, one)) {
+          (LectioAudioMode.long, false) => fullLongAudio,
+          (LectioAudioMode.long, true) => fullLongAudio1v,
+          (_, false) => fullShortAudio,
+          (_, true) => fullShortAudio1v,
+        };
+    for (final (music, one) in [
+      (m, oneVoice),
+      (m, !oneVoice),
+      (otherM, oneVoice),
+      (otherM, !oneVoice),
+    ]) {
+      final url = urlOf(music, one)?.trim();
+      if (url != null && url.isNotEmpty) {
+        return (url: url, variant: one ? '${music}_1v' : music);
+      }
     }
     return (url: audioUrl ?? '', variant: 'podcast');
   }

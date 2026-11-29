@@ -88,9 +88,11 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
   String _selectedBible = 'biblia_1';
 
   /// Režim prehrávania Lectio audia (Nastavenia):
-  /// 'long' = jeden hlas + hudba (default), 'short' = jeden hlas bez hudby,
-  /// 'duo' = muž + žena + hudba (viď LectioAudioMode).
+  /// 'long' = s hudbou (default), 'short' = bez hudby (viď LectioAudioMode).
   String _lectioAudioMode = 'long';
+
+  /// Jeden hlas namiesto muža + ženy (Nastavenia, 11.3; default nie).
+  bool _oneVoice = false;
 
   PodcastEpisode? _episode;
 
@@ -133,7 +135,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
     final episode = _audioEpisode(data);
     if (episode == null) return;
     _autoplayDone = true;
-    final (:url, :variant) = episode.resolveAudio(_lectioAudioMode);
+    final (:url, :variant) = episode.resolveAudio(_lectioAudioMode, oneVoice: _oneVoice);
     if (url.isEmpty) return;
     final mediaId = variant == 'podcast' ? 'podcast_${episode.id}' : 'lectio_audio_${episode.id}_$variant';
     final bus = MediaPlayerBus.instance;
@@ -241,10 +243,12 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
   Future<void> _refreshSettings() async {
     final prefs = await SharedPreferences.getInstance();
     final mode = LectioAudioMode.normalize(prefs.getString(LectioAudioMode.prefKey));
+    final oneVoice = LectioAudioMode.normalizeVoice(prefs.getString(LectioAudioMode.voicePrefKey)) == LectioAudioMode.one;
     final bible = prefs.getString('selectedBible');
     if (!mounted) return;
     setState(() {
       _lectioAudioMode = mode;
+      _oneVoice = oneVoice;
       if (bible != null && bible.startsWith('biblia_')) _selectedBible = bible;
     });
   }
@@ -429,6 +433,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
       _selectedBible = savedBible;
     }
     _lectioAudioMode = LectioAudioMode.normalize(prefs.getString(LectioAudioMode.prefKey));
+    _oneVoice = LectioAudioMode.normalizeVoice(prefs.getString(LectioAudioMode.voicePrefKey)) == LectioAudioMode.one;
 
     // Keep-awake počas Lectio (podľa nastavenia).
     if (prefs.getBool('keep_screen_on') ?? true) {
@@ -965,6 +970,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
             showPrimaryButton: false,
             dense: true,
             audioMode: _lectioAudioMode,
+            oneVoice: _oneVoice,
           ),
         ],
         const SizedBox(height: AppSpacing.sm),
@@ -1113,7 +1119,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
           stepKey: audioField,
           title: tr(labelKey),
           text: text,
-          audioUrl: LectioAudioMode.stepAudio(data, audioField, _lectioAudioMode),
+          audioUrl: LectioAudioMode.stepAudio(data, audioField, _oneVoice),
           analyticsId: dateId,
           language: _locale,
           isAdmin: _isAdmin,
@@ -1136,7 +1142,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
           stepKey: audioField,
           title: tr(labelKey),
           text: text,
-          audioUrl: LectioAudioMode.stepAudio(data, audioField, _lectioAudioMode),
+          audioUrl: LectioAudioMode.stepAudio(data, audioField, _oneVoice),
           analyticsId: dateId,
           language: _locale,
           onExpand: () => _openReader(readerIndex),

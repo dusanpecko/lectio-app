@@ -1105,12 +1105,10 @@
       "long_desc": "Whole Lectio in one recording: music between steps, invitation at the end",
       "short": "Short – no music",
       "short_desc": "Whole Lectio in one recording: steps only, no music",
-      "one_long": "One voice – with music",
-      "one_long_desc": "The whole Lectio in one recording, read by one voice; music between the steps",
-      "one_short": "One voice – no music",
-      "one_short_desc": "The whole Lectio in one recording, read by one voice; no music",
-      "duo": "Two voices – with music",
-      "duo_desc": "A male and a female voice take turns; music between the steps"
+      "voice_duo": "Two voices",
+      "voice_duo_desc": "A male and a female voice take turns",
+      "voice_one": "One voice",
+      "voice_one_desc": "The whole Lectio is read by one male voice"
     }
   },
   "do_not_disturb_active": "Do Not Disturb",
@@ -1591,7 +1589,9 @@
     "feat_quick_actions_desc": "Press and hold the app icon to jump straight to today’s lectio, the audio, or adding an intention.",
     "feat_share_app_title": "Share the app",
     "feat_share_app_desc": "Invite someone close to you to pray — pick the wording of the invitation and send it the way you usually do.",
-    "prev_section": "Version 11.2.6"
+    "prev_section": "Version 11.2.6",
+    "feat_voices_title": "One or two voices",
+    "feat_voices_desc": "You can now listen to the Lectio in one voice. Choose what helps you pray – you can change it anytime in Settings."
   },
   "app_update": {
     "force_title": "Update required",

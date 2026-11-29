@@ -1105,12 +1105,10 @@
       "long_desc": "Toute la Lectio en un enregistrement : musique entre les étapes, invitation à la fin",
       "short": "Court – sans musique",
       "short_desc": "Toute la Lectio en un enregistrement : étapes seules, sans musique",
-      "one_long": "Une voix – avec musique",
-      "one_long_desc": "Toute la Lectio en un seul enregistrement, lue par une voix ; musique entre les étapes",
-      "one_short": "Une voix – sans musique",
-      "one_short_desc": "Toute la Lectio en un seul enregistrement, lue par une voix ; sans musique",
-      "duo": "Deux voix – avec musique",
-      "duo_desc": "Une voix d'homme et une voix de femme alternent ; musique entre les étapes"
+      "voice_duo": "Deux voix",
+      "voice_duo_desc": "Une voix d'homme et une voix de femme alternent",
+      "voice_one": "Une voix",
+      "voice_one_desc": "Toute la Lectio est lue par une seule voix d'homme"
     }
   },
   "do_not_disturb_active": "Ne pas déranger",
@@ -1591,7 +1589,9 @@
     "feat_quick_actions_desc": "Appuyez longuement sur l'icône de l'application pour accéder directement à la lectio du jour, à l'audio ou à l'ajout d'une intention.",
     "feat_share_app_title": "Partager l'application",
     "feat_share_app_desc": "Invitez un proche à prier : vous choisissez le texte de l'invitation et vous l'envoyez comme d'habitude.",
-    "prev_section": "Version 11.2.6"
+    "prev_section": "Version 11.2.6",
+    "feat_voices_title": "Une ou deux voix",
+    "feat_voices_desc": "Vous pouvez désormais écouter la Lectio avec une seule voix. Choisissez ce qui vous aide à prier ; vous pouvez le modifier à tout moment dans les Paramètres."
   },
   "app_update": {
     "force_title": "Mise à jour requise",

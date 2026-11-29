@@ -1107,12 +1107,10 @@
       "long_desc": "Celé Lectio v jednej nahrávke: medzi krokmi hudba, na konci výzva",
       "short": "Krátke – bez hudby",
       "short_desc": "Celé Lectio v jednej nahrávke: len kroky, bez hudby",
-      "one_long": "Jeden hlas – s hudbou",
-      "one_long_desc": "Celé Lectio v jednej nahrávke, číta jeden hlas; medzi krokmi hudba",
-      "one_short": "Jeden hlas – bez hudby",
-      "one_short_desc": "Celé Lectio v jednej nahrávke, číta jeden hlas; bez hudby",
-      "duo": "Dva hlasy – s hudbou",
-      "duo_desc": "Mužský a ženský hlas sa striedajú; medzi krokmi hudba"
+      "voice_duo": "Dva hlasy",
+      "voice_duo_desc": "Mužský a ženský hlas sa striedajú",
+      "voice_one": "Jeden hlas",
+      "voice_one_desc": "Celé lectio číta jeden mužský hlas"
     }
   },
   "do_not_disturb_active": "Nerušiť",
@@ -1595,7 +1593,9 @@
     "feat_quick_actions_desc": "Podržte ikonu aplikácie a skočte rovno na dnešné lectio, na audio alebo na pridanie úmyslu.",
     "feat_share_app_title": "Zdieľanie aplikácie",
     "feat_share_app_desc": "Pozvite k modlitbe niekoho blízkeho — vyberiete si znenie pozvánky a odošlete ju, ako ste zvyknutí.",
-    "prev_section": "Verzia 11.2.6"
+    "prev_section": "Verzia 11.2.6",
+    "feat_voices_title": "Jeden alebo dva hlasy",
+    "feat_voices_desc": "Lectio môžete počúvať aj jedným hlasom. Vyberte si, čo vám pri modlitbe viac pomáha – zmeniť to môžete kedykoľvek v Nastaveniach."
   },
   "app_update": {
     "force_title": "Vyžaduje sa aktualizácia",

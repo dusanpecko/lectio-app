@@ -1105,12 +1105,10 @@
       "long_desc": "Toda la Lectio en una grabación: música entre los pasos, invitación al final",
       "short": "Corto – sin música",
       "short_desc": "Toda la Lectio en una grabación: solo los pasos, sin música",
-      "one_long": "Una voz – con música",
-      "one_long_desc": "Toda la Lectio en una grabación, leída por una voz; música entre los pasos",
-      "one_short": "Una voz – sin música",
-      "one_short_desc": "Toda la Lectio en una grabación, leída por una voz; sin música",
-      "duo": "Dos voces – con música",
-      "duo_desc": "Una voz masculina y una femenina se alternan; música entre los pasos"
+      "voice_duo": "Dos voces",
+      "voice_duo_desc": "Una voz masculina y una femenina se alternan",
+      "voice_one": "Una voz",
+      "voice_one_desc": "Toda la Lectio la lee una sola voz masculina"
     }
   },
   "do_not_disturb_active": "No molestar",
@@ -1591,7 +1589,9 @@
     "feat_quick_actions_desc": "Mantén pulsado el icono de la app para ir directamente a la lectio de hoy, al audio o a añadir una intención.",
     "feat_share_app_title": "Compartir la aplicación",
     "feat_share_app_desc": "Invita a rezar a alguien cercano: eliges el texto de la invitación y la envías como siempre.",
-    "prev_section": "Versión 11.2.6"
+    "prev_section": "Versión 11.2.6",
+    "feat_voices_title": "Una o dos voces",
+    "feat_voices_desc": "Ahora puedes escuchar la Lectio con una sola voz. Elige lo que más te ayude a orar; puedes cambiarlo cuando quieras en Ajustes."
   },
   "app_update": {
     "force_title": "Actualización necesaria",

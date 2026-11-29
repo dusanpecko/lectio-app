@@ -33,9 +33,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String? _lastLocale; // Sledovanie posledného jazyka
   bool _keepScreenOn = true; // Nezhasínať obrazovku počas Lectio
 
-  /// Režim prehrávania Lectio audia (viď LectioAudioMode): 'long' (jeden hlas
-  /// + hudba, default), 'short' (jeden hlas bez hudby), 'duo' (muž + žena + hudba).
+  /// Lectio audio (viď LectioAudioMode): hudba 'long' (s hudbou, default) /
+  /// 'short' (bez hudby) + hlas 'duo' (muž + žena, default) / 'one' (len SK).
   String _lectioAudioMode = 'long';
+  String _lectioAudioVoice = LectioAudioMode.duo;
 
   /// Offline sťahovanie: 7 dní default; podporovateľ môže zvoliť 14 (bonus navyše).
   int _offlineDays = 7;
@@ -108,6 +109,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     final keepOn = prefs.getBool('keep_screen_on') ?? true;
     final audioMode = LectioAudioMode.normalize(prefs.getString(LectioAudioMode.prefKey));
+    final audioVoice = LectioAudioMode.normalizeVoice(prefs.getString(LectioAudioMode.voicePrefKey));
     final offlineDays = prefs.getInt('lectio_offline_days') == 14 ? 14 : 7;
     final supporter = await SupporterService.instance.isActiveSupporter();
 
@@ -116,6 +118,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _selectedBible = bible;
       _keepScreenOn = keepOn;
       _lectioAudioMode = audioMode;
+      _lectioAudioVoice = audioVoice;
       _offlineDays = offlineDays;
       _isSupporter = supporter;
       _isLoadingBible = false;
@@ -125,8 +128,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _onLectioAudioModeChanged(String? mode) async {
     if (mode == null) return;
     setState(() => _lectioAudioMode = mode);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(LectioAudioMode.prefKey, mode);
+    await LectioAudioMode.save(music: mode, source: 'settings');
+  }
+
+  Future<void> _onLectioAudioVoiceChanged(String? voice) async {
+    if (voice == null) return;
+    setState(() => _lectioAudioVoice = voice);
+    await LectioAudioMode.save(voice: voice, source: 'settings');
   }
 
   Future<void> _onOfflineDaysChanged(int? days) async {
@@ -597,7 +605,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     }
 
-    final voiceChoice = context.locale.languageCode == 'sk';
+    final voiceChoice = LectioAudioMode.voiceChoiceAvailable(context.locale.languageCode);
 
     return _card(
       child: Column(
@@ -608,49 +616,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
             tr('settings_screen.lectio_audio.title'),
           ),
           const SizedBox(height: AppSpacing.sm),
+          if (voiceChoice) ...[
+            RadioGroup<String>(
+              groupValue: _lectioAudioVoice,
+              onChanged: (value) => _onLectioAudioVoiceChanged(value),
+              child: Column(
+                children: [
+                  tile(
+                    Icons.people_alt_rounded,
+                    tr('settings_screen.lectio_audio.voice_duo'),
+                    tr('settings_screen.lectio_audio.voice_duo_desc'),
+                    LectioAudioMode.duo,
+                  ),
+                  tile(
+                    Icons.record_voice_over_rounded,
+                    tr('settings_screen.lectio_audio.voice_one'),
+                    tr('settings_screen.lectio_audio.voice_one_desc'),
+                    LectioAudioMode.one,
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: AppSpacing.lg, color: HomeV2.textMuted(context).withValues(alpha: 0.2)),
+          ],
           RadioGroup<String>(
-            groupValue: !voiceChoice && _lectioAudioMode == LectioAudioMode.duo
-                ? LectioAudioMode.long
-                : _lectioAudioMode,
+            groupValue: _lectioAudioMode,
             onChanged: (value) => _onLectioAudioModeChanged(value),
             child: Column(
-              // Jednohlasné audio sa zatiaľ generuje len po slovensky (11.3) —
-              // inde by „jeden hlas“ sľuboval niečo, čo deň nemá.
-              children: voiceChoice
-                  ? [
-                      tile(
-                        Icons.music_note_rounded,
-                        tr('settings_screen.lectio_audio.one_long'),
-                        tr('settings_screen.lectio_audio.one_long_desc'),
-                        LectioAudioMode.long,
-                      ),
-                      tile(
-                        Icons.graphic_eq_rounded,
-                        tr('settings_screen.lectio_audio.one_short'),
-                        tr('settings_screen.lectio_audio.one_short_desc'),
-                        LectioAudioMode.short,
-                      ),
-                      tile(
-                        Icons.people_alt_rounded,
-                        tr('settings_screen.lectio_audio.duo'),
-                        tr('settings_screen.lectio_audio.duo_desc'),
-                        LectioAudioMode.duo,
-                      ),
-                    ]
-                  : [
-                      tile(
-                        Icons.music_note_rounded,
-                        tr('settings_screen.lectio_audio.long'),
-                        tr('settings_screen.lectio_audio.long_desc'),
-                        LectioAudioMode.long,
-                      ),
-                      tile(
-                        Icons.graphic_eq_rounded,
-                        tr('settings_screen.lectio_audio.short'),
-                        tr('settings_screen.lectio_audio.short_desc'),
-                        LectioAudioMode.short,
-                      ),
-                    ],
+              children: [
+                tile(
+                  Icons.music_note_rounded,
+                  tr('settings_screen.lectio_audio.long'),
+                  tr('settings_screen.lectio_audio.long_desc'),
+                  LectioAudioMode.long,
+                ),
+                tile(
+                  Icons.graphic_eq_rounded,
+                  tr('settings_screen.lectio_audio.short'),
+                  tr('settings_screen.lectio_audio.short_desc'),
+                  LectioAudioMode.short,
+                ),
+              ],
             ),
           ),
         ],

@@ -266,9 +266,8 @@ class AudioDownloadService extends ChangeNotifier {
     if (!_initialized) await initialize();
 
     // Extrahuj všetky audio URL z lectioData
-    final prefs = await SharedPreferences.getInstance();
-    final audioMode = LectioAudioMode.normalize(prefs.getString(LectioAudioMode.prefKey));
-    final audioUrls = _extractAudioUrls(lectioData, selectedBible, audioMode);
+    final setting = await LectioAudioMode.load();
+    final audioUrls = _extractAudioUrls(lectioData, selectedBible, setting.music, setting.oneVoice);
 
     if (audioUrls.isEmpty) {
       appLogger.w('⚠️ Žiadne audio súbory na stiahnutie pre $date');
@@ -327,7 +326,8 @@ class AudioDownloadService extends ChangeNotifier {
   List<MapEntry<String, String>> _extractAudioUrls(
     Map<String, dynamic> lectioData,
     String selectedBible,
-    String audioMode,
+    String music,
+    bool oneVoice,
   ) {
     final urls = <MapEntry<String, String>>[];
     final seen = <String>{};
@@ -350,7 +350,7 @@ class AudioDownloadService extends ChangeNotifier {
       'contemplatio_audio',
       'actio_audio',
     ]) {
-      add(key, LectioAudioMode.stepAudio(lectioData, key, audioMode));
+      add(key, LectioAudioMode.stepAudio(lectioData, key, oneVoice));
     }
 
     // Kombinované „celé Lectio" audio (hlavná audio karta). Sťahujeme variant
@@ -363,10 +363,11 @@ class AudioDownloadService extends ChangeNotifier {
       'full_long_audio_1v': lectioData['full_long_audio_1v'],
       'full_short_audio_1v': lectioData['full_short_audio_1v'],
     });
-    final main = episode.resolveAudio(audioMode);
+    final main = episode.resolveAudio(music, oneVoice: oneVoice);
     if (main.variant != 'podcast') add('full_${main.variant}', main.url);
     final other = episode.resolveAudio(
-      audioMode == LectioAudioMode.short ? LectioAudioMode.long : LectioAudioMode.short,
+      music == LectioAudioMode.short ? LectioAudioMode.long : LectioAudioMode.short,
+      oneVoice: oneVoice,
     );
     final sameVoice = main.variant.endsWith('_1v') == other.variant.endsWith('_1v');
     if (other.variant != 'podcast' && sameVoice) add('full_${other.variant}', other.url);
