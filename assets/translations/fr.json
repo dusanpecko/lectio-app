@@ -1386,7 +1386,8 @@
     "privacy_button": "Voir la politique de confidentialité",
     "opensource_title": "Bibliothèques open source",
     "opensource_description": "Les licences des bibliothèques open source sont disponibles dans une section distincte de l'application.",
-    "opensource_button": "Voir les licences"
+    "opensource_button": "Voir les licences",
+    "whats_new_button": "Nouveautés de cette version"
   },
   "onboarding": {
     "skip": "Passer",

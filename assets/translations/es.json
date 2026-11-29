@@ -1386,7 +1386,8 @@
     "privacy_button": "Ver política de privacidad",
     "opensource_title": "Bibliotecas de código abierto",
     "opensource_description": "Las licencias de las bibliotecas de código abierto están disponibles en una sección separada de la aplicación.",
-    "opensource_button": "Ver licencias"
+    "opensource_button": "Ver licencias",
+    "whats_new_button": "Novedades de esta versión"
   },
   "onboarding": {
     "skip": "Omitir",

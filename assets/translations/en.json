@@ -1386,7 +1386,8 @@
     "privacy_button": "View privacy policy",
     "opensource_title": "Open-Source Libraries",
     "opensource_description": "Licenses for open-source libraries are available in a separate section of the application.",
-    "opensource_button": "View licenses"
+    "opensource_button": "View licenses",
+    "whats_new_button": "What's new in this version"
   },
   "onboarding": {
     "skip": "Skip",

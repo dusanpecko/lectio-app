@@ -22,10 +22,15 @@ class OnboardingUpdateScreen extends StatefulWidget {
   /// Verzia „Čo je nové“ (kCurrentOnboardingVersion) — kľúč videa v
   /// `whats_new_videos` (admin → Aktualizácia appky).
   final int onboardingVersion;
+
+  /// Otvorené z Nastavení → O aplikácii (nie pri prvom štarte po update) —
+  /// voľba hlasu sa v Umami zapíše so `source: about`.
+  final bool fromAbout;
   const OnboardingUpdateScreen({
     super.key,
     required this.onComplete,
     required this.onboardingVersion,
+    this.fromAbout = false,
   });
 
   @override
@@ -36,7 +41,7 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
   // Novinky AKTUÁLNEJ verzie (v11.3 — Vianoce 2026, darček: Biblia v SK)
   // — pri ďalšom update uprav (staré presuň pod oddeľovač do
   // [_featuresPrev], alebo ich vymeň úplne). Nezabudni zvýšiť
-  // `kCurrentOnboardingVersion` v main.dart, inak sa obrazovka nikomu neukáže.
+  // `kCurrentOnboardingVersion` v shared/onboarding_version.dart, inak sa obrazovka nikomu neukáže.
   static const _featuresNew = [
     (icon: Icons.menu_book_rounded, key: 'bible'), // len SK
     (icon: Icons.headphones_rounded, key: 'bible_audio'), // len SK
@@ -286,7 +291,10 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
                         onPressed: () {
                           HapticFeedback.lightImpact();
                           if (_showVoiceChoice) {
-                            LectioAudioMode.save(voice: _voice, source: 'whats_new');
+                            LectioAudioMode.save(
+                              voice: _voice,
+                              source: widget.fromAbout ? 'about' : 'whats_new',
+                            );
                           }
                           widget.onComplete();
                         },

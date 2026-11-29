@@ -1386,7 +1386,8 @@
     "privacy_button": "Zobraziť zásady ochrany údajov",
     "opensource_title": "Open-Source knižnice",
     "opensource_description": "Licencie open-source knižníc sú dostupné v samostatnej sekcii aplikácie.",
-    "opensource_button": "Zobraziť licencie"
+    "opensource_button": "Zobraziť licencie",
+    "whats_new_button": "Čo je nové v tejto verzii"
   },
   "onboarding": {
     "skip": "Preskočiť",

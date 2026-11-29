@@ -9,6 +9,8 @@ import '../shared/app_spacing.dart';
 import '../widgets/home_v2/home_v2_tokens.dart';
 import '../services/app_share_service.dart';
 import '../widgets/sponsor_sheet.dart';
+import '../shared/onboarding_version.dart';
+import 'onboarding_update_screen.dart';
 import 'privacy_screen.dart';
 
 class AboutScreen extends StatefulWidget {
@@ -119,6 +121,24 @@ class _AboutScreenState extends State<AboutScreen> {
                     style: _body(context),
                   ),
                   Text('about.copyright'.tr(), style: _body(context)),
+                  const SizedBox(height: AppSpacing.md),
+                  // „Čo je nové“ kedykoľvek znova — aj video o novinkách
+                  // (Dušan 29. 11.: ľudia nevedia, čo kliknúť).
+                  _outlinedButton(
+                    Icons.auto_awesome_rounded,
+                    'about.whats_new_button'.tr(),
+                    () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (ctx) => OnboardingUpdateScreen(
+                          onboardingVersion: kCurrentOnboardingVersion,
+                          fromAbout: true,
+                          onComplete: () => Navigator.of(ctx).pop(),
+                        ),
+                        settings: const RouteSettings(name: '/about/whats-new'),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
