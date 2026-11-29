@@ -1,3 +1,4 @@
+import '../services/lectio_audio_mode.dart';
 import 'dart:math';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -87,7 +88,8 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
   String _selectedBible = 'biblia_1';
 
   /// Režim prehrávania Lectio audia (Nastavenia):
-  /// 'long' = celé s hudbou (default), 'short' = celé bez hudby, 'steps' = po krokoch.
+  /// 'long' = jeden hlas + hudba (default), 'short' = jeden hlas bez hudby,
+  /// 'duo' = muž + žena + hudba (viď LectioAudioMode).
   String _lectioAudioMode = 'long';
 
   PodcastEpisode? _episode;
@@ -131,19 +133,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
     final episode = _audioEpisode(data);
     if (episode == null) return;
     _autoplayDone = true;
-    final long = episode.fullLongAudio?.trim() ?? '';
-    final short = episode.fullShortAudio?.trim() ?? '';
-    String url;
-    String variant;
-    if (_lectioAudioMode == 'short' && short.isNotEmpty) {
-      url = short; variant = 'short';
-    } else if (long.isNotEmpty) {
-      url = long; variant = 'long';
-    } else if (short.isNotEmpty) {
-      url = short; variant = 'short';
-    } else {
-      url = episode.audioUrl ?? ''; variant = 'podcast';
-    }
+    final (:url, :variant) = episode.resolveAudio(_lectioAudioMode);
     if (url.isEmpty) return;
     final mediaId = variant == 'podcast' ? 'podcast_${episode.id}' : 'lectio_audio_${episode.id}_$variant';
     final bus = MediaPlayerBus.instance;
@@ -250,7 +240,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
 
   Future<void> _refreshSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    final mode = prefs.getString('lectio_audio_mode') ?? 'long';
+    final mode = LectioAudioMode.normalize(prefs.getString(LectioAudioMode.prefKey));
     final bible = prefs.getString('selectedBible');
     if (!mounted) return;
     setState(() {
@@ -315,7 +305,27 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
 
   /// Po pregenerovaní audia kroku — aktualizuj URL + rebuild.
   void _onStepAudioRegenerated(String audioField, String newUrl) {
-    if (_data != null) setState(() => _data![audioField] = newUrl);
+    if (_data == null) return;
+    setState(() => _data![audioField] = newUrl);
+    // Server pregeneroval aj jednohlasný variant (ak ho deň mal) — načítaj
+    // novú URL, inak by karta v režime „jeden hlas“ hrala starý text.
+    final oneVoiceField = '${audioField}_1v';
+    final id = _data!['id'];
+    if (!LectioAudioMode.oneVoiceSteps.contains(audioField) ||
+        _data![oneVoiceField] == null || id == null) {
+      return;
+    }
+    Supabase.instance.client
+        .from('lectio_sources')
+        .select(oneVoiceField)
+        .eq('id', id)
+        .maybeSingle()
+        .then((row) {
+      if (!mounted || row == null || _data == null) return;
+      setState(() => _data![oneVoiceField] = row[oneVoiceField]);
+    }).catchError((Object e) {
+      appLogger.d('🎧 Jednohlas po pregenerovaní sa nenačítal: $e');
+    });
   }
 
   /// Admin: pregeneruje CELÉ audio dňa — podcast epizódu + dlhé/krátke
@@ -418,7 +428,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
     if (savedBible != null && savedBible.startsWith('biblia_')) {
       _selectedBible = savedBible;
     }
-    _lectioAudioMode = prefs.getString('lectio_audio_mode') ?? 'long';
+    _lectioAudioMode = LectioAudioMode.normalize(prefs.getString(LectioAudioMode.prefKey));
 
     // Keep-awake počas Lectio (podľa nastavenia).
     if (prefs.getBool('keep_screen_on') ?? true) {
@@ -999,12 +1009,15 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
       );
     }
 
-    final long = (data['full_long_audio'] as String?)?.trim();
-    final short = (data['full_short_audio'] as String?)?.trim();
-    final hasCombined =
-        (long != null && long.isNotEmpty) ||
-        (short != null && short.isNotEmpty);
-    if (!hasCombined) return null;
+    String? col(String key) {
+      final v = (data[key] as String?)?.trim();
+      return v == null || v.isEmpty ? null : v;
+    }
+    final long = col('full_long_audio');
+    final short = col('full_short_audio');
+    final long1v = col('full_long_audio_1v');
+    final short1v = col('full_short_audio_1v');
+    if (long == null && short == null && long1v == null && short1v == null) return null;
 
     final hlava = (data['hlava'] as String?)?.trim() ?? '';
     final sur = ScriptureReference.format(
@@ -1018,6 +1031,8 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
       coverImageUrl: data['podcast_cover_url'] as String?,
       fullLongAudio: long,
       fullShortAudio: short,
+      fullLongAudio1v: long1v,
+      fullShortAudio1v: short1v,
     );
   }
 
@@ -1098,7 +1113,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
           stepKey: audioField,
           title: tr(labelKey),
           text: text,
-          audioUrl: data[audioField] as String?,
+          audioUrl: LectioAudioMode.stepAudio(data, audioField, _lectioAudioMode),
           analyticsId: dateId,
           language: _locale,
           isAdmin: _isAdmin,
@@ -1121,7 +1136,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
           stepKey: audioField,
           title: tr(labelKey),
           text: text,
-          audioUrl: data[audioField] as String?,
+          audioUrl: LectioAudioMode.stepAudio(data, audioField, _lectioAudioMode),
           analyticsId: dateId,
           language: _locale,
           onExpand: () => _openReader(readerIndex),

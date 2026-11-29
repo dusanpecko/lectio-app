@@ -1,3 +1,4 @@
+import '../services/lectio_audio_mode.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -113,7 +114,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   PodcastEpisode? _podcast;
   bool _loadingPodcast = true;
-  // Režim „celého Lectio" audia (Nastavenia): 'long' (default) / 'short'.
+  // Režim „celého Lectio" audia (Nastavenia): 'long' (default) / 'short' / 'duo'.
   String _lectioAudioMode = 'long';
 
   String? _actio;
@@ -630,9 +631,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _loadPodcast() async {
     if (mounted) setState(() => _loadingPodcast = true);
     final prefs = await SharedPreferences.getInstance();
-    final mode = prefs.getString('lectio_audio_mode') == 'short'
-        ? 'short'
-        : 'long';
+    final mode = LectioAudioMode.normalize(prefs.getString(LectioAudioMode.prefKey));
     final ep = await PodcastService.instance.fetchTodaysEpisode(_localeCode);
     if (!mounted) return;
     setState(() {

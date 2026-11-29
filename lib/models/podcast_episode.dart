@@ -1,3 +1,5 @@
+import '../services/lectio_audio_mode.dart';
+
 /// Jedna podcast epizóda z tabuľky `podcast_episodes` (generovaná v Next.js
 /// backende a publikovaná do RSS feedu pre Spotify/Apple).
 ///
@@ -20,6 +22,12 @@ class PodcastEpisode {
   final String? fullLongAudio;
   final String? fullShortAudio;
 
+  /// Jednohlasný variant „celého Lectio" (Hlas 1 číta všetky kroky) — v 11.3
+  /// predvolený (Dušan 29. 11. 2026). Starší deň ho nemá → [resolveAudio]
+  /// padne na dvojhlas (muž + žena).
+  final String? fullLongAudio1v;
+  final String? fullShortAudio1v;
+
   /// ID lectio záznamu, ku ktorému epizóda patrí. Obrazovka lectia ho porovnáva
   /// s ID zobrazeného záznamu — 23. 9. 2026 stale epizóda pre iný záznam (417 EN)
   /// spôsobila anglické audio v slovenskom lectiu.
@@ -37,6 +45,8 @@ class PodcastEpisode {
     this.coverImageUrl,
     this.fullLongAudio,
     this.fullShortAudio,
+    this.fullLongAudio1v,
+    this.fullShortAudio1v,
     this.lectioSourceId,
   });
 
@@ -53,6 +63,8 @@ class PodcastEpisode {
       coverImageUrl: json['cover_image_url'] as String?,
       fullLongAudio: json['full_long_audio'] as String?,
       fullShortAudio: json['full_short_audio'] as String?,
+      fullLongAudio1v: json['full_long_audio_1v'] as String?,
+      fullShortAudio1v: json['full_short_audio_1v'] as String?,
       lectioSourceId: (json['lectio_source_id'] as num?)?.toInt(),
     );
   }
@@ -69,6 +81,41 @@ class PodcastEpisode {
         'cover_image_url': coverImageUrl,
         'lectio_source_id': lectioSourceId,
       };
+
+  /// Vyberie audio „celého Lectio" podľa režimu z Nastavení
+  /// (`lectio_audio_mode`, viď [LectioAudioMode]):
+  ///  - `'long'`  = jeden hlas + hudba (default),
+  ///  - `'short'` = jeden hlas bez hudby,
+  ///  - `'duo'`   = muž + žena + hudba.
+  /// Chýbajúci variant nahradí najbližší (najprv iný hlas, potom iná hudba),
+  /// posledná možnosť je podcast. `variant` je súčasťou ID média.
+  ({String url, String variant}) resolveAudio(String mode) {
+    bool ok(String? u) => u != null && u.trim().isNotEmpty;
+    final candidates = switch (LectioAudioMode.normalize(mode)) {
+      LectioAudioMode.short => [
+          (fullShortAudio1v, 'short_1v'),
+          (fullShortAudio, 'short'),
+          (fullLongAudio1v, 'long_1v'),
+          (fullLongAudio, 'long'),
+        ],
+      LectioAudioMode.duo => [
+          (fullLongAudio, 'long'),
+          (fullShortAudio, 'short'),
+          (fullLongAudio1v, 'long_1v'),
+          (fullShortAudio1v, 'short_1v'),
+        ],
+      _ => [
+          (fullLongAudio1v, 'long_1v'),
+          (fullLongAudio, 'long'),
+          (fullShortAudio1v, 'short_1v'),
+          (fullShortAudio, 'short'),
+        ],
+    };
+    for (final (url, variant) in candidates) {
+      if (ok(url)) return (url: url!.trim(), variant: variant);
+    }
+    return (url: audioUrl ?? '', variant: 'podcast');
+  }
 
   /// Čistý názov bez biblickej súradnice.
   ///

@@ -1104,7 +1104,13 @@
       "long": "Long – avec musique",
       "long_desc": "Toute la Lectio en un enregistrement : musique entre les étapes, invitation à la fin",
       "short": "Court – sans musique",
-      "short_desc": "Toute la Lectio en un enregistrement : étapes seules, sans musique"
+      "short_desc": "Toute la Lectio en un enregistrement : étapes seules, sans musique",
+      "one_long": "Une voix – avec musique",
+      "one_long_desc": "Toute la Lectio en un seul enregistrement, lue par une voix ; musique entre les étapes",
+      "one_short": "Une voix – sans musique",
+      "one_short_desc": "Toute la Lectio en un seul enregistrement, lue par une voix ; sans musique",
+      "duo": "Deux voix – avec musique",
+      "duo_desc": "Une voix d'homme et une voix de femme alternent ; musique entre les étapes"
     }
   },
   "do_not_disturb_active": "Ne pas déranger",

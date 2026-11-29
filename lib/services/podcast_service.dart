@@ -106,12 +106,14 @@ class PodcastService {
     try {
       final src = await _supabase
           .from('lectio_sources')
-          .select('full_long_audio, full_short_audio')
+          .select('full_long_audio, full_short_audio, full_long_audio_1v, full_short_audio_1v')
           .eq('id', sourceId)
           .maybeSingle();
       if (src != null) {
         row['full_long_audio'] = src['full_long_audio'];
         row['full_short_audio'] = src['full_short_audio'];
+        row['full_long_audio_1v'] = src['full_long_audio_1v'];
+        row['full_short_audio_1v'] = src['full_short_audio_1v'];
       }
     } catch (e) {
       appLogger.d('🎧 Podcast: nepodarilo sa načítať lectio varianty: $e');

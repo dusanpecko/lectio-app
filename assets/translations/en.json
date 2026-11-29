@@ -1104,7 +1104,13 @@
       "long": "Long – with music",
       "long_desc": "Whole Lectio in one recording: music between steps, invitation at the end",
       "short": "Short – no music",
-      "short_desc": "Whole Lectio in one recording: steps only, no music"
+      "short_desc": "Whole Lectio in one recording: steps only, no music",
+      "one_long": "One voice – with music",
+      "one_long_desc": "The whole Lectio in one recording, read by one voice; music between the steps",
+      "one_short": "One voice – no music",
+      "one_short_desc": "The whole Lectio in one recording, read by one voice; no music",
+      "duo": "Two voices – with music",
+      "duo_desc": "A male and a female voice take turns; music between the steps"
     }
   },
   "do_not_disturb_active": "Do Not Disturb",

@@ -1106,7 +1106,13 @@
       "long": "Dlhé – s hudbou",
       "long_desc": "Celé Lectio v jednej nahrávke: medzi krokmi hudba, na konci výzva",
       "short": "Krátke – bez hudby",
-      "short_desc": "Celé Lectio v jednej nahrávke: len kroky, bez hudby"
+      "short_desc": "Celé Lectio v jednej nahrávke: len kroky, bez hudby",
+      "one_long": "Jeden hlas – s hudbou",
+      "one_long_desc": "Celé Lectio v jednej nahrávke, číta jeden hlas; medzi krokmi hudba",
+      "one_short": "Jeden hlas – bez hudby",
+      "one_short_desc": "Celé Lectio v jednej nahrávke, číta jeden hlas; bez hudby",
+      "duo": "Dva hlasy – s hudbou",
+      "duo_desc": "Mužský a ženský hlas sa striedajú; medzi krokmi hudba"
     }
   },
   "do_not_disturb_active": "Nerušiť",

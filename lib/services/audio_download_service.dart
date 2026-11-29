@@ -8,6 +8,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/audio_download_state.dart';
+import '../models/podcast_episode.dart';
+import 'lectio_audio_mode.dart';
 import '../shared/audio_constants.dart';
 import '../utils/app_logger.dart';
 
@@ -264,7 +266,9 @@ class AudioDownloadService extends ChangeNotifier {
     if (!_initialized) await initialize();
 
     // Extrahuj všetky audio URL z lectioData
-    final audioUrls = _extractAudioUrls(lectioData, selectedBible);
+    final prefs = await SharedPreferences.getInstance();
+    final audioMode = LectioAudioMode.normalize(prefs.getString(LectioAudioMode.prefKey));
+    final audioUrls = _extractAudioUrls(lectioData, selectedBible, audioMode);
 
     if (audioUrls.isEmpty) {
       appLogger.w('⚠️ Žiadne audio súbory na stiahnutie pre $date');
@@ -323,36 +327,49 @@ class AudioDownloadService extends ChangeNotifier {
   List<MapEntry<String, String>> _extractAudioUrls(
     Map<String, dynamic> lectioData,
     String selectedBible,
+    String audioMode,
   ) {
     final urls = <MapEntry<String, String>>[];
+    final seen = <String>{};
+    void add(String key, String? url) {
+      final u = url?.trim();
+      if (u == null || u.isEmpty || !seen.add(u)) return;
+      urls.add(MapEntry(key, u));
+    }
 
-    // Zoznam audio kľúčov.
-    // `full_long_audio`/`full_short_audio` = kombinované „celé Lectio" audio,
-    // ktoré prehráva hlavná audio karta (DailyPodcastCard). Bez nich by hlavné
-    // audio offline zlyhalo. Sťahujeme obe varianty, aby fungovalo prepnutie
-    // dlhé↔krátke aj bez siete (chýbajúce sa jednoducho preskočia nižšie).
-    final audioKeys = [
+    // Kroky v poradí; lectio/meditatio/contemplatio podľa zvoleného hlasu
+    // (jeden hlas → `*_audio_1v`, ak existuje) — rovnaká URL, akú prehrá karta.
+    final bibleNumber = _extractBibleNumber(selectedBible);
+    for (final key in [
       'modlitba_audio',
       'prosba_audio',
+      'biblia_${bibleNumber}_audio',
       'lectio_audio',
       'meditatio_audio',
       'oratio_audio',
       'contemplatio_audio',
       'actio_audio',
-      'full_long_audio',
-      'full_short_audio',
-    ];
-
-    // Bible audio podľa vybranej biblie (po modlitbe a prosbe, pred lectio)
-    final bibleNumber = _extractBibleNumber(selectedBible);
-    audioKeys.insert(2, 'biblia_${bibleNumber}_audio');
-
-    for (final key in audioKeys) {
-      final url = lectioData[key];
-      if (url != null && url.toString().isNotEmpty) {
-        urls.add(MapEntry(key, url.toString()));
-      }
+    ]) {
+      add(key, LectioAudioMode.stepAudio(lectioData, key, audioMode));
     }
+
+    // Kombinované „celé Lectio" audio (hlavná audio karta). Sťahujeme variant
+    // zvoleného režimu + jeho náprotivok s/bez hudby v tom istom hlase, aby
+    // fungovalo prepnutie hudby aj bez siete (11.3: menej miesta než všetky 4).
+    final episode = PodcastEpisode.fromJson({
+      'id': lectioData['id'] ?? '',
+      'full_long_audio': lectioData['full_long_audio'],
+      'full_short_audio': lectioData['full_short_audio'],
+      'full_long_audio_1v': lectioData['full_long_audio_1v'],
+      'full_short_audio_1v': lectioData['full_short_audio_1v'],
+    });
+    final main = episode.resolveAudio(audioMode);
+    if (main.variant != 'podcast') add('full_${main.variant}', main.url);
+    final other = episode.resolveAudio(
+      audioMode == LectioAudioMode.short ? LectioAudioMode.long : LectioAudioMode.short,
+    );
+    final sameVoice = main.variant.endsWith('_1v') == other.variant.endsWith('_1v');
+    if (other.variant != 'podcast' && sameVoice) add('full_${other.variant}', other.url);
 
     return urls;
   }

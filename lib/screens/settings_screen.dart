@@ -1,3 +1,4 @@
+import '../services/lectio_audio_mode.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,8 +33,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String? _lastLocale; // Sledovanie posledného jazyka
   bool _keepScreenOn = true; // Nezhasínať obrazovku počas Lectio
 
-  /// Režim prehrávania Lectio audia: 'long' (celé s hudbou, default),
-  /// 'short' (celé bez hudby) alebo 'steps' (po krokoch).
+  /// Režim prehrávania Lectio audia (viď LectioAudioMode): 'long' (jeden hlas
+  /// + hudba, default), 'short' (jeden hlas bez hudby), 'duo' (muž + žena + hudba).
   String _lectioAudioMode = 'long';
 
   /// Offline sťahovanie: 7 dní default; podporovateľ môže zvoliť 14 (bonus navyše).
@@ -106,8 +107,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await prefs.setString('selectedBible', bible);
 
     final keepOn = prefs.getBool('keep_screen_on') ?? true;
-    final savedAudioMode = prefs.getString('lectio_audio_mode');
-    final audioMode = savedAudioMode == 'short' ? 'short' : 'long';
+    final audioMode = LectioAudioMode.normalize(prefs.getString(LectioAudioMode.prefKey));
     final offlineDays = prefs.getInt('lectio_offline_days') == 14 ? 14 : 7;
     final supporter = await SupporterService.instance.isActiveSupporter();
 
@@ -126,7 +126,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mode == null) return;
     setState(() => _lectioAudioMode = mode);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('lectio_audio_mode', mode);
+    await prefs.setString(LectioAudioMode.prefKey, mode);
   }
 
   Future<void> _onOfflineDaysChanged(int? days) async {
@@ -597,6 +597,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     }
 
+    final voiceChoice = context.locale.languageCode == 'sk';
+
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -607,23 +609,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: AppSpacing.sm),
           RadioGroup<String>(
-            groupValue: _lectioAudioMode,
+            groupValue: !voiceChoice && _lectioAudioMode == LectioAudioMode.duo
+                ? LectioAudioMode.long
+                : _lectioAudioMode,
             onChanged: (value) => _onLectioAudioModeChanged(value),
             child: Column(
-              children: [
-                tile(
-                  Icons.music_note_rounded,
-                  tr('settings_screen.lectio_audio.long'),
-                  tr('settings_screen.lectio_audio.long_desc'),
-                  'long',
-                ),
-                tile(
-                  Icons.graphic_eq_rounded,
-                  tr('settings_screen.lectio_audio.short'),
-                  tr('settings_screen.lectio_audio.short_desc'),
-                  'short',
-                ),
-              ],
+              // Jednohlasné audio sa zatiaľ generuje len po slovensky (11.3) —
+              // inde by „jeden hlas“ sľuboval niečo, čo deň nemá.
+              children: voiceChoice
+                  ? [
+                      tile(
+                        Icons.music_note_rounded,
+                        tr('settings_screen.lectio_audio.one_long'),
+                        tr('settings_screen.lectio_audio.one_long_desc'),
+                        LectioAudioMode.long,
+                      ),
+                      tile(
+                        Icons.graphic_eq_rounded,
+                        tr('settings_screen.lectio_audio.one_short'),
+                        tr('settings_screen.lectio_audio.one_short_desc'),
+                        LectioAudioMode.short,
+                      ),
+                      tile(
+                        Icons.people_alt_rounded,
+                        tr('settings_screen.lectio_audio.duo'),
+                        tr('settings_screen.lectio_audio.duo_desc'),
+                        LectioAudioMode.duo,
+                      ),
+                    ]
+                  : [
+                      tile(
+                        Icons.music_note_rounded,
+                        tr('settings_screen.lectio_audio.long'),
+                        tr('settings_screen.lectio_audio.long_desc'),
+                        LectioAudioMode.long,
+                      ),
+                      tile(
+                        Icons.graphic_eq_rounded,
+                        tr('settings_screen.lectio_audio.short'),
+                        tr('settings_screen.lectio_audio.short_desc'),
+                        LectioAudioMode.short,
+                      ),
+                    ],
             ),
           ),
         ],
