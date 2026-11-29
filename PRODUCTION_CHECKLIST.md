@@ -70,6 +70,7 @@ Verzia **11.2.4** sa zamerala na frekvenciu používania: povolenie notifikáci�
 - [ ] **Záložka + poznámka aj v celoobrazovkovej čítačke lectia** 📝 — podnet Ivan Pôbiš (29. 11.): na celej obrazovke chýba záložka a prenos textu do poznámky → ikona vpravo hore pri červenej vlajočke, rovnaká funkcia ako v karte.
 - [ ] **Nahlásenie chyby v Biblii** 📖 — tlačidlo v čítačke (kniha, kapitola, verš + text) → tam, kam chodia nahlásenia z lectia; v `/admin/bible` pregenerovať audio **len jednej kapitoly** vrátane časových značiek veršov.
 - [ ] **Spovedné zrkadlo → „Sprievodca sv. spoveďou“** 🕊️ — zaškrtnuté hriechy + poznámky sa vygenerujú do jednej karty v Sprievodcovi, aby človek pred kňazom neprepínal strany. Len lokálne, v šifrovanom trezore (PIN), nič cez server.
+- [ ] **Potulky: obrazovka nad ukážkou sa otvorí na šírku** 🐪 — z code review 29. 11.: ukážka zamyká appku na ležato a výšku vracia len pri vlastnom zatvorení; push/deep link/widget otvorí lectio na šírku. Oprava: RouteObserver (didPushNext → portrait, didPopNext → landscape).
 - [ ] **iOS widget Actio — väčšia veľkosť** 📱 — podnet Ivan Pôbiš (29. 11.): vidieť čo najviac textu Actio → pridať `.systemLarge` (prípadne `.systemExtraLarge` na iPade) do `supportedFamilies` + layout, ktorý využije výšku.
 
 ### v11.4 — január 2027 _(pôvodne 11.3)_
