@@ -178,10 +178,19 @@ class MediaPlayerBus extends ChangeNotifier {
           language: language,
         );
       }
+      appLogger.d(
+        '🎧 toggle id=$id switched=$switched playing=${_player.playing} '
+        'state=${_player.processingState}',
+      );
       if (!switched &&
           _player.playing &&
           _player.processingState != ProcessingState.completed) {
-        await _player.pause();
+        // Bez čakania na natívnu odpoveď — ďalšie ťuknutie nesmie visieť
+        // na nedokončenej pauze (iPhone 29. 11.: pauza až na 3.–4. ťuknutie).
+        await _player.pause().timeout(
+          const Duration(seconds: 3),
+          onTimeout: () => appLogger.w('🎧 toggle: pauza nevrátila do 3 s'),
+        );
       } else {
         await AudioExclusive.acquire(_player);
         // Po dohraní začni odznova — play() na konci by nič neurobil.
@@ -240,17 +249,23 @@ class MediaPlayerBus extends ChangeNotifier {
   Future<void> seek(Duration position) async => _player.seek(position);
 
   /// Zastaví prehrávanie a zruší aktuálne médium. Ďalšie `toggle`/`play`
-  /// (aj rovnaké id) tak začne od začiatku — používa sa pri prepnutí dňa v Lectio.
+  /// (aj rovnaké id) tak začne od začiatku — používa sa pri prepnutí dňa v Lectio
+  /// a pri ✕ (Biblia).
+  ///
+  /// Stav sa zruší HNEĎ a až potom sa čaká na natívnu pauzu (s limitom):
+  /// 29. 11. na iPhone ✕ na karte Biblie nereagovalo — keď `pause()` nevráti,
+  /// médium ostalo „aktuálne“ a karta nezmizla.
   Future<void> stop() async {
-    try {
-      await _player.pause();
-    } catch (_) {
-      // ignore
-    }
     _endSession();
     _currentId = null;
     _contentId = null;
+    _finishedId = null;
     notifyListeners();
+    try {
+      await _player.pause().timeout(const Duration(seconds: 3));
+    } catch (e) {
+      appLogger.w('🎧 MediaPlayerBus.stop: pauza nevrátila: $e');
+    }
   }
 
   // ── Umami audio_heartbeat_2m (každé 2 min počas prehrávania) ─────────────

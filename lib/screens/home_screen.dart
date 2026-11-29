@@ -635,8 +635,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _loadPodcast() async {
     if (mounted) setState(() => _loadingPodcast = true);
     final prefs = await SharedPreferences.getInstance();
-    final mode = LectioAudioMode.normalize(prefs.getString(LectioAudioMode.prefKey));
-    final oneVoice = LectioAudioMode.normalizeVoice(prefs.getString(LectioAudioMode.voicePrefKey)) == LectioAudioMode.one;
+    final mode = LectioAudioMode.normalize(
+      prefs.getString(LectioAudioMode.prefKey),
+    );
+    final oneVoice =
+        LectioAudioMode.normalizeVoice(
+          prefs.getString(LectioAudioMode.voicePrefKey),
+        ) ==
+        LectioAudioMode.one;
     final ep = await PodcastService.instance.fetchTodaysEpisode(_localeCode);
     if (!mounted) return;
     setState(() {
@@ -1271,109 +1277,121 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.only(bottom: bottomClearance),
                 children: [
-                  HomeHeroSection(
-                    imageAsset: _heroImage,
-                    avatarUrl: _avatarUrl,
-                    supportTier: _supportTier,
-                    floatingBadge: _isOffline ? null : _buildHeroBadge(),
-                    onProfileTap: () {
-                      // Bez session nemá profil zmysel — rovno na prihlásenie
-                      // (kryje aj zaseknutý stav po zlyhanom odhlásení).
-                      if (Supabase.instance.client.auth.currentSession ==
-                          null) {
-                        _push(const AuthScreen(), '/auth');
-                      } else {
-                        _push(const ProfileScreen(), '/profile');
-                      }
-                    },
-                    onNotificationsTap: () =>
-                        _push(const NotificationsScreen(), '/notifications'),
-                    wrapProfile: (child) => _coachMark(
-                      _scProfile,
-                      'coach.profile_title',
-                      'coach.profile_desc',
-                      child,
-                      circle: true,
-                    ),
-                  ),
-                  // Blok pod hero. Online: podcast prekrýva spodok hera (overlap
-                  // −84). Offline: žiadny overlap (0) — hore banner, sieťové
-                  // sekcie (podcast/cvičenia/aktuality) sú skryté.
-                  Transform.translate(
-                    offset: Offset(0, _isOffline ? 0 : -84),
-                    child: Column(
-                      children: [
-                        if (_isOffline) ...[
-                          _buildOfflineBanner(),
-                          const SizedBox(height: AppSpacing.lg),
-                        ] else ...[
-                          _buildPodcastSection(),
-                          const SizedBox(height: AppSpacing.xxl),
-                        ],
-                        // Mierne odsadenie zľava/sprava — aby coach-mark
-                        // zvýraznenie selectora nešlo od kraja po kraj.
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                          ),
-                          child: _coachMark(
-                            _scLectio,
-                            'coach.lectio_title',
-                            'coach.lectio_desc',
-                            LectioDateSelector(
-                              selectedDate: _selectedDate,
-                              onDateSelected: _openLectio,
-                              onCalendarTap: _openDatePicker,
-                              isOffline: _isOffline,
-                              cachedDates: _cachedDates,
-                            ),
-                            radius: HomeV2.radius,
-                            targetPadding: const EdgeInsets.symmetric(
-                              horizontal: 2,
-                              vertical: 8,
-                            ),
-                          ),
+                  // Hero + blok pod ním v JEDNOM prvku zoznamu: blok je posunutý
+                  // o −84 px cez hero. Ako samostatné položky ListView by ťuknutia
+                  // do jeho horných 84 px dostal hero (iPhone 29. 11.: ✕ na karte
+                  // Biblie nereagovalo, play až na 3.–4. ťuknutie). Column skúša
+                  // deti od posledného → posunutý blok má prednosť.
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      HomeHeroSection(
+                        imageAsset: _heroImage,
+                        avatarUrl: _avatarUrl,
+                        supportTier: _supportTier,
+                        floatingBadge: _isOffline ? null : _buildHeroBadge(),
+                        onProfileTap: () {
+                          // Bez session nemá profil zmysel — rovno na prihlásenie
+                          // (kryje aj zaseknutý stav po zlyhanom odhlásení).
+                          if (Supabase.instance.client.auth.currentSession ==
+                              null) {
+                            _push(const AuthScreen(), '/auth');
+                          } else {
+                            _push(const ProfileScreen(), '/profile');
+                          }
+                        },
+                        onNotificationsTap: () => _push(
+                          const NotificationsScreen(),
+                          '/notifications',
                         ),
-                        const SizedBox(height: 28),
-                        DailyActioCard(
-                          actioText: _actio,
-                          isLoading: _loadingActio,
-                          onTap: _showActioDialog,
+                        wrapProfile: (child) => _coachMark(
+                          _scProfile,
+                          'coach.profile_title',
+                          'coach.profile_desc',
+                          child,
+                          circle: true,
                         ),
-                        if (!_isOffline) ...[
-                          const SizedBox(height: 28),
-                          _buildFeaturedCarousel(),
-                        ],
-                        if (!_isOffline) ...[
-                          const SizedBox(height: 28),
-                          NewsHorizontalList(
-                            articles: _news,
-                            isLoading: _loadingNews,
-                            onArticleTap: (article) => _push(
-                              NewsDetailScreen(newsData: article),
-                              '/news-detail',
+                      ),
+                      // Blok pod hero. Online: podcast prekrýva spodok hera (overlap
+                      // −84). Offline: žiadny overlap (0) — hore banner, sieťové
+                      // sekcie (podcast/cvičenia/aktuality) sú skryté.
+                      Transform.translate(
+                        offset: Offset(0, _isOffline ? 0 : -84),
+                        child: Column(
+                          children: [
+                            if (_isOffline) ...[
+                              _buildOfflineBanner(),
+                              const SizedBox(height: AppSpacing.lg),
+                            ] else ...[
+                              _buildPodcastSection(),
+                              const SizedBox(height: AppSpacing.xxl),
+                            ],
+                            // Mierne odsadenie zľava/sprava — aby coach-mark
+                            // zvýraznenie selectora nešlo od kraja po kraj.
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                              ),
+                              child: _coachMark(
+                                _scLectio,
+                                'coach.lectio_title',
+                                'coach.lectio_desc',
+                                LectioDateSelector(
+                                  selectedDate: _selectedDate,
+                                  onDateSelected: _openLectio,
+                                  onCalendarTap: _openDatePicker,
+                                  isOffline: _isOffline,
+                                  cachedDates: _cachedDates,
+                                ),
+                                radius: HomeV2.radius,
+                                targetPadding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                  vertical: 8,
+                                ),
+                              ),
                             ),
-                            onSeeAll: () =>
-                                _push(const NewsListScreen(), '/news-list'),
-                          ),
-                        ],
-                        if (!_isOffline) ...[
-                          const SizedBox(height: 28),
-                          CreatorsHorizontalList(
-                            onSeeAll: () =>
-                                _push(const CreatorsScreen(), '/creators'),
-                            onOpen: (c) => _push(
-                              CreatorDetailScreen(summary: c),
-                              '/creator-detail',
+                            const SizedBox(height: 28),
+                            DailyActioCard(
+                              actioText: _actio,
+                              isLoading: _loadingActio,
+                              onTap: _showActioDialog,
                             ),
-                          ),
-                          const SizedBox(height: 28),
-                          // „Podporili nás" — logá sponzorov; bez zverejnených
-                          // sponzorov sa sekcia nezobrazí (fail-soft).
-                          const SponsorsHorizontalList(),
-                        ],
-                      ],
-                    ),
+                            if (!_isOffline) ...[
+                              const SizedBox(height: 28),
+                              _buildFeaturedCarousel(),
+                            ],
+                            if (!_isOffline) ...[
+                              const SizedBox(height: 28),
+                              NewsHorizontalList(
+                                articles: _news,
+                                isLoading: _loadingNews,
+                                onArticleTap: (article) => _push(
+                                  NewsDetailScreen(newsData: article),
+                                  '/news-detail',
+                                ),
+                                onSeeAll: () =>
+                                    _push(const NewsListScreen(), '/news-list'),
+                              ),
+                            ],
+                            if (!_isOffline) ...[
+                              const SizedBox(height: 28),
+                              CreatorsHorizontalList(
+                                onSeeAll: () =>
+                                    _push(const CreatorsScreen(), '/creators'),
+                                onOpen: (c) => _push(
+                                  CreatorDetailScreen(summary: c),
+                                  '/creator-detail',
+                                ),
+                              ),
+                              const SizedBox(height: 28),
+                              // „Podporili nás" — logá sponzorov; bez zverejnených
+                              // sponzorov sa sekcia nezobrazí (fail-soft).
+                              const SponsorsHorizontalList(),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -1427,7 +1445,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // Počúva sa Biblia (čítačka už je zavretá) → namiesto karty lectia karta
     // Biblie; kapitoly idú za sebou, lectio sa vráti po ✕ (Dušan 29. 11.).
     return ListenableBuilder(
-      listenable: Listenable.merge([MediaPlayerBus.instance, BibleAudioQueue.instance]),
+      listenable: Listenable.merge([
+        MediaPlayerBus.instance,
+        BibleAudioQueue.instance,
+      ]),
       builder: (context, _) {
         if (isBibleAudioActive(MediaPlayerBus.instance)) {
           return const Padding(

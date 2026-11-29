@@ -1,3 +1,6 @@
+import '../../services/media_player_bus.dart';
+import '../bible_audio_queue.dart';
+import '../widgets/bible_now_playing_card.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -140,6 +143,20 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
                       ),
                     ],
                   ),
+          ),
+          // Hrá kapitola Biblie → prehrávač dole (aj keď čítačka už je zavretá).
+          ListenableBuilder(
+            listenable: Listenable.merge([MediaPlayerBus.instance, BibleAudioQueue.instance]),
+            builder: (context, _) => isBibleAudioActive(MediaPlayerBus.instance)
+                ? const SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.sm),
+                      child: BibleNowPlayingCard(),
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
         ],
       ),

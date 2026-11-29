@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../services/media_player_bus.dart';
+import '../shared/audio_constants.dart';
 import '../utils/app_logger.dart';
 import 'bible_repository.dart';
 import 'widgets/bible_book_picker.dart';
@@ -57,6 +58,8 @@ class BibleAudioQueue extends ChangeNotifier {
       id: id,
       url: res.url!,
       title: title(book, chapter),
+      // Bez obrázka iPhone na zamknutej obrazovke ukáže prázdnu ikonu.
+      artUri: AudioConstants.defaultArtworkUrl,
       contentType: 'bible',
       contentId: '$t/$book/$chapter',
       language: 'sk',
@@ -66,6 +69,7 @@ class BibleAudioQueue extends ChangeNotifier {
 
   /// Koniec počúvania — zastaví audio, home vráti kartu lectia.
   Future<void> stop() async {
+    appLogger.d('🎧 BibleAudioQueue.stop (✕) ${_bus.currentId}');
     autoContinue = false;
     _setAdvancing(false);
     await _bus.stop();
@@ -79,6 +83,7 @@ class BibleAudioQueue extends ChangeNotifier {
 
   Future<void> _onState(ProcessingState s) async {
     if (s != ProcessingState.completed || !autoContinue) return;
+    appLogger.d('🎧 BibleAudioQueue: dohrané ${_bus.currentId} → ďalšia kapitola');
     final id = _bus.currentId;
     if (id == null || !id.startsWith('bible:')) return;
     final parts = id.split(':');
