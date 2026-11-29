@@ -2152,7 +2152,10 @@
       "s6_text": "Prestaňte hovoriť a len buďte pri Ňom. Ak sa myšlienky rozbehnú, vráťte sa pokojne k jednému slovu z textu.",
       "s7_title": "Actio – žite",
       "s7_text": "Vezmite si slovo do dňa. Čo jedno konkrétne môžete dnes urobiť, aby sa naplnilo? S Máriou: „Nech sa mi stane podľa tvojho slova.“ (Lk 1, 38)"
-    }
+    },
+    "now_playing": "Počúvate Písmo",
+    "stop_audio": "Zastaviť",
+    "open_chapter": "Otvoriť kapitolu"
   },
   "potulky": {
     "title": "Potulky Bibliou",

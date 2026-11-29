@@ -2147,7 +2147,10 @@
       "s6_text": "Stay in silence with one word. You need not do anything, just be with Him.",
       "s7_title": "Actio – live",
       "s7_text": "What can you do today with this word?"
-    }
+    },
+    "now_playing": "Listening to Scripture",
+    "stop_audio": "Stop",
+    "open_chapter": "Open chapter"
   },
   "potulky": {
     "title": "Bible Wanderings",

@@ -40,6 +40,7 @@ class MediaPlayerBus extends ChangeNotifier {
     // (stav už je completed, bežné pripisovanie by ho preskočilo).
     _player.processingStateStream.listen((state) {
       if (state == ProcessingState.completed) {
+        _finishedId = _currentId;
         _creditListening(force: true);
         _endSession();
         _resetAfterCompleted();
@@ -73,6 +74,18 @@ class MediaPlayerBus extends ChangeNotifier {
   String? _currentId;
   String? get currentId => _currentId;
   bool isCurrent(String id) => _currentId == id;
+
+  /// Aktuálne médium dohralo (po dohraní je v pauze na začiatku — bez tohto
+  /// príznaku by sa nedalo odlíšiť od pauzy používateľom). Home podľa neho
+  /// vráti kartu lectia namiesto karty Biblie (Dušan 29. 11. 2026).
+  String? _finishedId;
+  bool get currentFinished => _currentId != null && _finishedId == _currentId;
+
+  void _clearFinished() {
+    if (_finishedId == null) return;
+    _finishedId = null;
+    notifyListeners();
+  }
 
   /// Identifikátor obsahu aktuálneho média (pre Lectio = deň „yyyy-MM-dd").
   /// Slúži na zistenie, či hrá audio z iného dňa.
@@ -175,6 +188,7 @@ class MediaPlayerBus extends ChangeNotifier {
         if (_player.processingState == ProcessingState.completed) {
           await _player.seek(Duration.zero);
         }
+        _clearFinished();
         // Pri prepnutí média počas hrania `playing` nezmení stav → relácia
         // by sa nezačala. Pred play() (jeho Future končí až pri zastavení).
         _beginSession();
@@ -215,6 +229,7 @@ class MediaPlayerBus extends ChangeNotifier {
         await _player.seek(start);
       }
       await AudioExclusive.acquire(_player);
+      _clearFinished();
       _beginSession();
       await _player.play();
     } catch (e) {
