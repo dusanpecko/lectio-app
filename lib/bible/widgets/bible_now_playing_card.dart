@@ -29,8 +29,16 @@ class BibleNowPlayingCard extends StatelessWidget {
   static String _fmt(Duration d) =>
       '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
+  // Karta sama počúva prehrávač: na home je vložená ako `const`, takže by ju
+  // rodič pri prechode na ďalšiu kapitolu neprekreslil (29. 11.: názov ostal
+  // „1. kapitola“, kým hrala tretia).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: MediaPlayerBus.instance,
+        builder: (context, _) => _buildCard(context),
+      );
+
+  Widget _buildCard(BuildContext context) {
     final bus = MediaPlayerBus.instance;
     final id = bus.currentId ?? '';
     final parts = id.split(':');
