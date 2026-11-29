@@ -1591,7 +1591,13 @@
     "feat_share_app_desc": "Invitez un proche à prier : vous choisissez le texte de l'invitation et vous l'envoyez comme d'habitude.",
     "prev_section": "Version 11.2.6",
     "feat_voices_title": "Une ou deux voix",
-    "feat_voices_desc": "Vous pouvez désormais écouter la Lectio avec une seule voix. Choisissez ce qui vous aide à prier ; vous pouvez le modifier à tout moment dans les Paramètres."
+    "feat_voices_desc": "Vous pouvez désormais écouter la Lectio avec une seule voix. Choisissez ce qui vous aide à prier ; vous pouvez le modifier à tout moment dans les Paramètres.",
+    "video_button": "Voir une vidéo des nouveautés",
+    "video_sound_title": "Lire la vidéo avec le son ?",
+    "video_sound_on": "Avec le son",
+    "video_sound_off": "Sans le son",
+    "video_close": "Fermer",
+    "video_error": "La vidéo n'a pas pu être chargée. Veuillez vérifier votre connexion internet."
   },
   "app_update": {
     "force_title": "Mise à jour requise",

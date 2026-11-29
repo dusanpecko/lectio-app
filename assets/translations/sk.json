@@ -1597,7 +1597,13 @@
     "feat_voices_title": "Jeden alebo dva hlasy",
     "feat_voices_desc": "Lectio môžete počúvať aj jedným hlasom. Vyberte si, čo vám pri modlitbe viac pomáha – zmeniť to môžete kedykoľvek v Nastaveniach.",
     "feat_potulky_title": "Potulky Bibliou – ukážkový deň",
-    "feat_potulky_desc": "Pripravujeme rodinný program s Božím slovom pre deti od 6 do 13 rokov. Na úvodnej obrazovke si už teraz môžete vyskúšať celý deň o Abrahámovi – ukážka sa otvorí na šírku."
+    "feat_potulky_desc": "Pripravujeme rodinný program s Božím slovom pre deti od 6 do 13 rokov. Na úvodnej obrazovke si už teraz môžete vyskúšať celý deň o Abrahámovi – ukážka sa otvorí na šírku.",
+    "video_button": "Pozrieť video o novinkách",
+    "video_sound_title": "Pustiť video so zvukom?",
+    "video_sound_on": "So zvukom",
+    "video_sound_off": "Bez zvuku",
+    "video_close": "Zavrieť",
+    "video_error": "Video sa nepodarilo načítať. Skontrolujte pripojenie na internet."
   },
   "app_update": {
     "force_title": "Vyžaduje sa aktualizácia",

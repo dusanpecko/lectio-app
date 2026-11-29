@@ -2,7 +2,12 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../services/lectio_audio_mode.dart';
+import '../services/umami_analytics_service.dart';
+import '../utils/app_logger.dart';
+import '../widgets/video/whats_new_video_screen.dart';
 import '../shared/app_colors.dart';
 import '../shared/app_spacing.dart';
 import '../widgets/home_v2/home_v2_tokens.dart';
@@ -13,7 +18,15 @@ import '../widgets/home_v2/home_v2_tokens.dart';
 /// v Nastaveniach); nové jazyky oznamuje feature karta.
 class OnboardingUpdateScreen extends StatefulWidget {
   final VoidCallback onComplete;
-  const OnboardingUpdateScreen({super.key, required this.onComplete});
+
+  /// Verzia „Čo je nové“ (kCurrentOnboardingVersion) — kľúč videa v
+  /// `whats_new_videos` (admin → Aktualizácia appky).
+  final int onboardingVersion;
+  const OnboardingUpdateScreen({
+    super.key,
+    required this.onComplete,
+    required this.onboardingVersion,
+  });
 
   @override
   State<OnboardingUpdateScreen> createState() => _OnboardingUpdateScreenState();
@@ -42,12 +55,93 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
   /// (source whats_new) ukáže, koľkí si nechali dva hlasy a koľkí zvolili jeden.
   String _voice = LectioAudioMode.duo;
 
+  /// Video o novinkách (Vimeo) pre jazyk appky — null = tlačidlo sa neukáže.
+  String? _videoUrl;
+
   @override
   void initState() {
     super.initState();
     LectioAudioMode.load().then((s) {
       if (mounted) setState(() => _voice = s.oneVoice ? LectioAudioMode.one : LectioAudioMode.duo);
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadVideo());
+  }
+
+  Future<void> _loadVideo() async {
+    try {
+      final row = await Supabase.instance.client
+          .from('whats_new_videos')
+          .select('url')
+          .eq('onboarding_version', widget.onboardingVersion)
+          .eq('lang', context.locale.languageCode)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 6));
+      final url = (row?['url'] as String?)?.trim();
+      if (mounted && url != null && url.isNotEmpty) setState(() => _videoUrl = url);
+    } catch (e) {
+      // Offline / chyba → bez tlačidla, obrazovka funguje ďalej.
+      appLogger.d('Čo je nové: video sa nenačítalo: $e');
+    }
+  }
+
+  /// Pred spustením otázka „so zvukom / bez zvuku“ (Dušan 29. 11.).
+  Future<void> _playVideo() async {
+    final url = _videoUrl;
+    if (url == null) return;
+    HapticFeedback.lightImpact();
+    final muted = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: HomeV2.card(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                tr('onboarding_update.video_sound_title'),
+                textAlign: TextAlign.center,
+                style: HomeV2.serifTitle(ctx, size: 20),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(ctx, false),
+                icon: const Icon(Icons.volume_up_rounded),
+                label: Text(tr('onboarding_update.video_sound_on')),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(ctx, true),
+                icon: const Icon(Icons.volume_off_rounded),
+                label: Text(tr('onboarding_update.video_sound_off')),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (muted == null || !mounted) return;
+    UmamiAnalyticsService().trackEvent(
+      'whats_new_video',
+      eventData: {'action': 'open', 'sound': muted ? 'off' : 'on'},
+    );
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => WhatsNewVideoScreen(url: url, muted: muted),
+        settings: const RouteSettings(name: '/whats-new/video'),
+      ),
+    );
   }
 
   bool get _showVoiceChoice =>
@@ -119,6 +213,24 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
                               color: HomeV2.textMuted(context),
                             ),
                           ),
+                          if (_videoUrl != null) ...[
+                            const SizedBox(height: AppSpacing.lg),
+                            FilledButton.icon(
+                              onPressed: _playVideo,
+                              icon: const Icon(Icons.play_circle_fill_rounded),
+                              label: Text(tr('onboarding_update.video_button')),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.xl,
+                                  vertical: AppSpacing.md,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(AppRadius.full),
+                                ),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: AppSpacing.xl),
 
                           // Novinky aktuálnej verzie (v11.3)

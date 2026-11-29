@@ -1591,7 +1591,13 @@
     "feat_share_app_desc": "Invite someone close to you to pray — pick the wording of the invitation and send it the way you usually do.",
     "prev_section": "Version 11.2.6",
     "feat_voices_title": "One or two voices",
-    "feat_voices_desc": "You can now listen to the Lectio in one voice. Choose what helps you pray – you can change it anytime in Settings."
+    "feat_voices_desc": "You can now listen to the Lectio in one voice. Choose what helps you pray – you can change it anytime in Settings.",
+    "video_button": "Watch a video about what's new",
+    "video_sound_title": "Play the video with sound?",
+    "video_sound_on": "With sound",
+    "video_sound_off": "Without sound",
+    "video_close": "Close",
+    "video_error": "The video could not be loaded. Please check your internet connection."
   },
   "app_update": {
     "force_title": "Update required",

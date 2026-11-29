@@ -1591,7 +1591,13 @@
     "feat_share_app_desc": "Invita a rezar a alguien cercano: eliges el texto de la invitación y la envías como siempre.",
     "prev_section": "Versión 11.2.6",
     "feat_voices_title": "Una o dos voces",
-    "feat_voices_desc": "Ahora puedes escuchar la Lectio con una sola voz. Elige lo que más te ayude a orar; puedes cambiarlo cuando quieras en Ajustes."
+    "feat_voices_desc": "Ahora puedes escuchar la Lectio con una sola voz. Elige lo que más te ayude a orar; puedes cambiarlo cuando quieras en Ajustes.",
+    "video_button": "Ver un vídeo con las novedades",
+    "video_sound_title": "¿Reproducir el vídeo con sonido?",
+    "video_sound_on": "Con sonido",
+    "video_sound_off": "Sin sonido",
+    "video_close": "Cerrar",
+    "video_error": "No se pudo cargar el vídeo. Revisa tu conexión a internet."
   },
   "app_update": {
     "force_title": "Actualización necesaria",

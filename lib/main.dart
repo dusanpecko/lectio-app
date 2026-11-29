@@ -619,7 +619,10 @@ class _SessionHandlerState extends State<SessionHandler> {
       return OnboardingScreen(onComplete: _completeOnboarding);
     }
     if (_onboardingVersion < kCurrentOnboardingVersion) {
-      return OnboardingUpdateScreen(onComplete: _completeOnboarding);
+      return OnboardingUpdateScreen(
+        onComplete: _completeOnboarding,
+        onboardingVersion: kCurrentOnboardingVersion,
+      );
     }
 
     if (session == null) {

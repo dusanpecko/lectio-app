@@ -92,16 +92,23 @@ class VideoSource {
   }
 
   /// URL embed playera pre webview (null pre priame súbory / neznáme).
-  String? get embedUrl {
+  String? get embedUrl => embedUrlFor();
+
+  /// Embed URL s voľbami: [muted] = spustiť bez zvuku (dá sa zapnúť v prehrávači),
+  /// [clean] = Vimeo bez názvu/autora/avatara (video „Čo je nové“).
+  String? embedUrlFor({bool muted = false, bool clean = false}) {
     switch (kind) {
       case VideoKind.youtube:
         // playsinline=1 → hrá v ráme, nie v natívnom fullscreene;
         // rel=0 → na konci neponúka cudzie videá.
         return 'https://www.youtube-nocookie.com/embed/$id'
-            '?playsinline=1&rel=0&modestbranding=1&autoplay=1';
+            '?playsinline=1&rel=0&modestbranding=1&autoplay=1'
+            '${muted ? '&mute=1' : ''}';
       case VideoKind.vimeo:
         return 'https://player.vimeo.com/video/$id?autoplay=1&playsinline=1&dnt=1'
-            '${hash != null ? '&h=$hash' : ''}';
+            '${hash != null ? '&h=$hash' : ''}'
+            '${muted ? '&muted=1' : ''}'
+            '${clean ? '&title=0&byline=0&portrait=0' : ''}';
       case VideoKind.gdrive:
         // Drive preview player — bez reklám. Súbor musí byť zdieľaný odkazom.
         return 'https://drive.google.com/file/d/$id/preview';
@@ -134,7 +141,9 @@ class VideoSource {
   /// hlavný dokument — YouTube vtedy odmietne prehrávanie (chyba 153: chýbajúci
   /// / neplatný Referer). Preto ho vložíme do iframe na našej origin
   /// ([kEmbedBaseUrl]), presne ako to robí oficiálny YouTube IFrame player.
-  String get iframeHtml =>
+  String get iframeHtml => iframeHtmlFor(embedUrl);
+
+  String iframeHtmlFor(String? embedUrl) =>
       '''
 <!DOCTYPE html>
 <html><head>
