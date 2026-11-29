@@ -6,18 +6,22 @@ import 'package:just_audio/just_audio.dart';
 import '../../services/media_player_bus.dart';
 import '../../shared/app_spacing.dart';
 import '../../widgets/home_v2/home_v2_tokens.dart';
+import '../bible_audio_queue.dart';
 import '../bible_repository.dart';
 import '../screens/bible_reader_screen.dart';
 import 'bible_book_picker.dart';
 
-/// Hrá audio Biblie, ktoré ešte nedohralo? (ID `bible:<preklad>:<kniha>:<kapitola>`)
+/// Počúva sa Biblia? (ID `bible:<preklad>:<kniha>:<kapitola>`) Áno, kým
+/// kapitola nedohrala, alebo kým fronta načítava ďalšiu kapitolu.
 bool isBibleAudioActive(MediaPlayerBus bus) =>
-    (bus.currentId?.startsWith('bible:') ?? false) && !bus.currentFinished;
+    (bus.currentId?.startsWith('bible:') ?? false) &&
+    (!bus.currentFinished || BibleAudioQueue.instance.advancing);
 
 /// Karta „Počúvate Písmo“ na home namiesto karty lectia (Dušan 29. 11. 2026):
 /// audio kapitoly hrá ďalej aj po odchode z čítačky, ale jej lišta zmizne —
-/// tu sa dá pozastaviť, zastaviť a vrátiť do kapitoly. Po dohraní alebo
-/// zastavení sa vráti karta lectia (rozhoduje [isBibleAudioActive]).
+/// tu sa dá pozastaviť, zastaviť a vrátiť do kapitoly. Kapitoly idú za sebou
+/// ([BibleAudioQueue]); karta lectia sa vráti po ✕ alebo keď ďalšia kapitola
+/// audio nemá (rozhoduje [isBibleAudioActive]).
 class BibleNowPlayingCard extends StatelessWidget {
   final EdgeInsetsGeometry margin;
   const BibleNowPlayingCard({super.key, this.margin = EdgeInsets.zero});
@@ -91,7 +95,7 @@ class BibleNowPlayingCard extends StatelessWidget {
                     icon: Icon(Icons.close_rounded, size: 20, color: HomeV2.textMuted(context)),
                     onPressed: () {
                       HapticFeedback.lightImpact();
-                      bus.stop();
+                      BibleAudioQueue.instance.stop();
                     },
                   ),
                 ],

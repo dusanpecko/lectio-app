@@ -14,6 +14,7 @@ import '../../services/media_player_bus.dart';
 import '../../services/umami_analytics_service.dart';
 import '../../shared/app_spacing.dart';
 import '../../widgets/home_v2/home_v2_tokens.dart';
+import '../bible_audio_queue.dart';
 import '../bible_bookmarks.dart';
 import '../bible_models.dart';
 import '../bible_reader_settings.dart';
@@ -25,8 +26,6 @@ import '../widgets/bible_pray_sheet.dart';
 import '../widgets/bible_translation_sheet.dart';
 import '../widgets/bible_verse_image.dart';
 
-String bibleAudioId(String t, String book, int chapter) =>
-    'bible:$t:$book:$chapter';
 
 /// Čítačka Biblie — listovanie po kapitolách naprieč celým Písmom.
 class BibleReaderScreen extends StatefulWidget {
@@ -68,12 +67,13 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
   Set<int> _highlight = const {};
   bool _audioLoading = false;
 
-  /// Po dohraní kapitoly pokračuj ďalšou (len ak audio spustili tu).
-  bool _autoContinue = false;
-  StreamSubscription<ProcessingState>? _stateSub;
+  /// Pokračovanie ďalšou kapitolou a časy veršov drží [BibleAudioQueue]
+  /// (beží aj po zavretí čítačky); tu sa len posúva stránka za audiom.
+  final _queue = BibleAudioQueue.instance;
+  String? _lastAudioId;
 
   /// Časy veršov podľa id audia + práve čítaný verš (zvýraznenie).
-  final Map<String, List<(int, double)>> _verseTimes = {};
+  Map<String, List<(int, double)>> get _verseTimes => _queue.verseTimes;
   int? _playingVerse;
   StreamSubscription<Duration>? _posSub;
 
@@ -100,7 +100,8 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     _bus.addListener(_onRepo);
     _settings.load();
     BibleBookmarks.instance.load();
-    _stateSub = _bus.processingStateStream.listen(_onAudioState);
+    _lastAudioId = _bus.currentId;
+    _bus.addListener(_followAudio);
     _posSub = _bus.positionStream.listen(_onPosition);
     _setup(widget.book, widget.chapter);
     // Z lectio sa dá prísť skôr než cez úvod Biblie → aj tu spustiť
@@ -135,7 +136,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     _repo.removeListener(_onRepo);
     _settings.removeListener(_onRepo);
     _bus.removeListener(_onRepo);
-    _stateSub?.cancel();
+    _bus.removeListener(_followAudio);
     _posSub?.cancel();
     _controller?.dispose();
     super.dispose();
@@ -242,16 +243,13 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     setState(() => _audioLoading = false);
     switch (res.status) {
       case BibleAudioStatus.ok:
-        _autoContinue = true;
         if (res.verses.isNotEmpty) _verseTimes[id] = res.verses;
         final start = fromVerse != null ? _timeOf(id, fromVerse) : null;
-        await _bus.play(
-          id: id,
-          url: res.url!,
-          title: '${_book(book)?.name ?? book} ${bibleChapterLabel(chapter)}',
-          contentType: 'bible',
-          contentId: '$_t/$book/$chapter',
-          language: 'sk',
+        await _queue.playChapter(
+          t: _t,
+          book: book,
+          chapter: chapter,
+          res: res,
           // Pozícia ide priamo do prehrávača (predtým seek cez stav „ready“,
           // ktorý play() hneď prepísal na začiatok).
           start: start != null
@@ -270,27 +268,20 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     }
   }
 
-  /// Dohraná kapitola → ďalšia kapitola s audiom (a posun stránky).
-  void _onAudioState(ProcessingState s) {
-    if (s != ProcessingState.completed || !_autoContinue || !mounted) return;
+  /// Fronta ([BibleAudioQueue]) pustila ďalšiu kapitolu → ak čítateľ stál na
+  /// práve dohranej, posuň stránku za audiom.
+  void _followAudio() {
+    final prev = _lastAudioId;
     final id = _bus.currentId;
-    if (id == null || !id.startsWith('bible:$_t:')) return;
-    final parts = id.split(':');
-    final i = _pages.indexOf((parts[2], int.tryParse(parts[3]) ?? -1));
-    if (i < 0 || i + 1 >= _pages.length) return;
-    final (nb, nc) = _pages[i + 1];
-    if (!(_repo.meta?.translation(_t)?.hasAudio(nb, nc) ?? false)) {
-      _autoContinue = false;
-      return;
-    }
-    if (_index == i) {
-      _controller?.animateToPage(
-        i + 1,
-        duration: HomeV2.anim,
-        curve: HomeV2.curve,
-      );
-    }
-    _playChapter(nb, nc, toggle: false);
+    _lastAudioId = id;
+    if (!mounted || id == null || id == prev || prev == null) return;
+    if (!id.startsWith('bible:$_t:') || !prev.startsWith('bible:$_t:')) return;
+    final p = prev.split(':');
+    final n = id.split(':');
+    final pi = _pages.indexOf((p[2], int.tryParse(p[3]) ?? -1));
+    final ni = _pages.indexOf((n[2], int.tryParse(n[3]) ?? -1));
+    if (pi < 0 || ni != pi + 1 || _index != pi) return;
+    _controller?.animateToPage(ni, duration: HomeV2.anim, curve: HomeV2.curve);
   }
 
   /// Umami `bible_audio_gift`: kto narazil na darčekový panel audia a čo urobil.
@@ -755,8 +746,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                 },
                 // Zastaví audio a zavrie lištu (bus.stop zruší aktuálne médium).
                 onClose: () {
-                  _autoContinue = false;
-                  _bus.stop();
+                  _queue.stop();
                   setState(() => _playingVerse = null);
                 },
               )

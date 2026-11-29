@@ -1,3 +1,4 @@
+import '../bible/bible_audio_queue.dart';
 import '../bible/widgets/bible_now_playing_card.dart';
 import '../services/media_player_bus.dart';
 import '../services/lectio_audio_mode.dart';
@@ -1423,10 +1424,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildPodcastSection() {
-    // Hrá kapitola Biblie (čítačka už je zavretá) → namiesto karty lectia
-    // karta Biblie; po dohraní / zastavení sa vráti lectio (Dušan 29. 11.).
+    // Počúva sa Biblia (čítačka už je zavretá) → namiesto karty lectia karta
+    // Biblie; kapitoly idú za sebou, lectio sa vráti po ✕ (Dušan 29. 11.).
     return ListenableBuilder(
-      listenable: MediaPlayerBus.instance,
+      listenable: Listenable.merge([MediaPlayerBus.instance, BibleAudioQueue.instance]),
       builder: (context, _) {
         if (isBibleAudioActive(MediaPlayerBus.instance)) {
           return const Padding(
