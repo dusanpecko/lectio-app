@@ -245,6 +245,9 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
       case BibleAudioStatus.ok:
         if (res.verses.isNotEmpty) _verseTimes[id] = res.verses;
         final start = fromVerse != null ? _timeOf(id, fromVerse) : null;
+        // Bez výberu verša pokračuj tam, kde sa počúvanie tejto kapitoly
+        // zastavilo (✕ / pauza), inak od začiatku.
+        final resume = fromVerse == null ? _queue.resumePositionFor(id) : null;
         await _queue.playChapter(
           t: _t,
           book: book,
@@ -254,7 +257,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
           // ktorý play() hneď prepísal na začiatok).
           start: start != null
               ? Duration(milliseconds: (start * 1000).round())
-              : Duration.zero,
+              : resume ?? Duration.zero,
         );
       case BibleAudioStatus.needsLogin:
       case BibleAudioStatus.supportersOnly:

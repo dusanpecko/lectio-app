@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/media_player_bus.dart';
 import '../shared/audio_constants.dart';
 import '../utils/app_logger.dart';
+import 'bible_models.dart';
 import 'bible_repository.dart';
 import 'widgets/bible_book_picker.dart';
 
@@ -24,6 +26,16 @@ String bibleAudioId(String t, String book, int chapter) => 'bible:$t:$book:$chap
 class BibleAudioQueue extends ChangeNotifier {
   BibleAudioQueue._() {
     _bus.processingStateStream.listen(_onState);
+    // Pauza (aj zo zamknutej obrazovky) → zapamätaj miesto v kapitole.
+    _bus.playingStream.listen((playing) {
+      if (!playing) _rememberPosition();
+    });
+    SharedPreferences.getInstance().then((p) {
+      final raw = p.getString(_kResume)?.split('|');
+      if (raw != null && raw.length == 2) {
+        _resume = (id: raw[0], ms: int.tryParse(raw[1]) ?? 0);
+      }
+    });
   }
   static final BibleAudioQueue instance = BibleAudioQueue._();
 
@@ -40,6 +52,39 @@ class BibleAudioQueue extends ChangeNotifier {
 
   final Map<String, List<(int, double)>> verseTimes = {};
 
+  // ── Pokračovať v počúvaní (Dušan 29. 11.) ─────────────────────────────────
+  // Kde sa počúvanie zastavilo (✕ / pauza): kapitola + čas. Pri ďalšom
+  // spustení tej istej kapitoly sa pokračuje odtiaľ, nie od začiatku.
+  static const _kResume = 'bible_audio_resume';
+  ({String id, int ms})? _resume;
+
+  /// Miesto, odkiaľ pokračovať v kapitole [id] (null = od začiatku).
+  Duration? resumePositionFor(String id) {
+    final r = _resume;
+    if (r == null || r.id != id || r.ms < 5000) return null;
+    return Duration(milliseconds: r.ms);
+  }
+
+  void _rememberPosition() {
+    final id = _bus.currentId;
+    if (id == null || !id.startsWith('bible:')) return;
+    if (_bus.playerState.processingState == ProcessingState.completed) return;
+    final ms = _bus.position.inMilliseconds;
+    if (ms < 5000) return; // začiatok kapitoly / práve načítaná ďalšia
+    _saveResume((id: id, ms: ms));
+  }
+
+  void _saveResume(({String id, int ms})? r) {
+    _resume = r;
+    SharedPreferences.getInstance().then((p) {
+      if (r == null) {
+        p.remove(_kResume);
+      } else {
+        p.setString(_kResume, '${r.id}|${r.ms}');
+      }
+    });
+  }
+
   String title(String book, int chapter) =>
       '${_repo.meta?.book(book)?.name ?? book} ${bibleChapterLabel(chapter)}';
 
@@ -53,6 +98,9 @@ class BibleAudioQueue extends ChangeNotifier {
   }) async {
     final id = bibleAudioId(t, book, chapter);
     autoContinue = true;
+    // „Pokračovať v čítaní“ ide s audiom — aj keď kapitoly pribúdajú pri
+    // zamknutej obrazovke a čítačka je zavretá.
+    _repo.saveLastPlace(BiblePlace(t, book, chapter));
     if (res.verses.isNotEmpty) verseTimes[id] = res.verses;
     await _bus.play(
       id: id,
@@ -70,6 +118,7 @@ class BibleAudioQueue extends ChangeNotifier {
   /// Koniec počúvania — zastaví audio, home vráti kartu lectia.
   Future<void> stop() async {
     appLogger.d('🎧 BibleAudioQueue.stop (✕) ${_bus.currentId}');
+    _rememberPosition();
     autoContinue = false;
     _setAdvancing(false);
     await _bus.stop();
@@ -82,7 +131,10 @@ class BibleAudioQueue extends ChangeNotifier {
   }
 
   Future<void> _onState(ProcessingState s) async {
-    if (s != ProcessingState.completed || !autoContinue) return;
+    if (s != ProcessingState.completed) return;
+    // Dohraná kapitola → miesto na pokračovanie už neplatí.
+    if (_resume?.id == _bus.currentId) _saveResume(null);
+    if (!autoContinue) return;
     appLogger.d('🎧 BibleAudioQueue: dohrané ${_bus.currentId} → ďalšia kapitola');
     final id = _bus.currentId;
     if (id == null || !id.startsWith('bible:')) return;
