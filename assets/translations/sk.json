@@ -1572,7 +1572,7 @@
     "feat_bible_title": "Biblia v aplikácii – vianočný darček",
     "feat_bible_desc": "Celé Sväté písmo v troch slovenských prekladoch, aj bez internetu. Hľadajte, ukladajte si verše, zdieľajte ich ako obrázok a modlite sa s textom. Úryvok dnešného lectia otvoríte jedným ťuknutím.",
     "feat_bible_audio_title": "Písmo, ktoré vám číta hlas",
-    "feat_bible_audio_desc": "Podporovatelia si môžu kapitoly Biblie aj vypočuť – čítaný verš sa zvýrazňuje a text ide za hlasom. Ďakujeme, že nás podporujete.",
+    "feat_bible_audio_desc": "Podporovatelia si môžu kapitoly Biblie aj vypočuť – čítaný verš sa zvýrazňuje a text ide za hlasom. Kapitoly idú za sebou aj pri zamknutej obrazovke a počúvanie pokračuje tam, kde ste skončili. Ďakujeme, že nás podporujete.",
     "feat_audio_fix_title": "Spoľahlivejšie prehrávanie",
     "feat_audio_fix_desc": "Po dohraní lectia sa každý krok dá znova spustiť hneď na prvé ťuknutie.",
     "feat_advent_title": "Prežite Advent s lectio.one",
@@ -1595,7 +1595,9 @@
     "feat_share_app_desc": "Pozvite k modlitbe niekoho blízkeho — vyberiete si znenie pozvánky a odošlete ju, ako ste zvyknutí.",
     "prev_section": "Verzia 11.2.6",
     "feat_voices_title": "Jeden alebo dva hlasy",
-    "feat_voices_desc": "Lectio môžete počúvať aj jedným hlasom. Vyberte si, čo vám pri modlitbe viac pomáha – zmeniť to môžete kedykoľvek v Nastaveniach."
+    "feat_voices_desc": "Lectio môžete počúvať aj jedným hlasom. Vyberte si, čo vám pri modlitbe viac pomáha – zmeniť to môžete kedykoľvek v Nastaveniach.",
+    "feat_potulky_title": "Potulky Bibliou – ukážkový deň",
+    "feat_potulky_desc": "Pripravujeme rodinný program s Božím slovom pre deti od 6 do 13 rokov. Na úvodnej obrazovke si už teraz môžete vyskúšať celý deň o Abrahámovi – ukážka sa otvorí na šírku."
   },
   "app_update": {
     "force_title": "Vyžaduje sa aktualizácia",

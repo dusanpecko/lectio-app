@@ -27,6 +27,7 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
   static const _featuresNew = [
     (icon: Icons.menu_book_rounded, key: 'bible'), // len SK
     (icon: Icons.headphones_rounded, key: 'bible_audio'), // len SK
+    (icon: Icons.explore_rounded, key: 'potulky'), // len SK — ukážkový deň Abrahám
     (icon: Icons.play_circle_rounded, key: 'audio_fix'),
   ];
 
@@ -53,7 +54,7 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
       LectioAudioMode.voiceChoiceAvailable(context.locale.languageCode);
 
   bool _showFeature(String key) =>
-      !{'eshop', 'cod', 'bible', 'bible_audio'}.contains(key) || context.locale.languageCode == 'sk';
+      !{'eshop', 'cod', 'bible', 'bible_audio', 'potulky'}.contains(key) || context.locale.languageCode == 'sk';
 
   @override
   Widget build(BuildContext context) {
