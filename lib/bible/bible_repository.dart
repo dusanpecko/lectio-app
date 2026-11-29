@@ -74,7 +74,14 @@ class BibleRepository extends ChangeNotifier {
 
   /// Dnešné lectio (súradnica, napr. „Lk 21, 5-11“) — nastavuje home, aby
   /// kapitola Biblie vedela ukázať „K tomuto úryvku je dnešné lectio“.
-  String? todayLectioRef;
+  String? get todayLectioRef => _todayLectioRef;
+  String? _todayLectioRef;
+  set todayLectioRef(String? v) {
+    if (v == _todayLectioRef) return;
+    _todayLectioRef = v;
+    // Otvorený úvod Biblie / čítačka (napr. nový deň po návrate do appky).
+    notifyListeners();
+  }
 
   /// Skrytý úryvok lectio — len v pamäti, po reštarte appky sa karta vráti.
   String? _dismissedLectioRef;
@@ -371,6 +378,9 @@ class BibleRepository extends ChangeNotifier {
     final hits = <BibleSearchHit>[];
     final idx = b.index;
     for (var i = 0; i < idx.length; i++) {
+      // Dlhé hľadanie nesmie zamraziť UI — pustiť snímku každých 4000 veršov
+      // (pred `continue`, inak by sa sem nedošlo pri nezhode).
+      if (i > 0 && i % 4000 == 0) await Future<void>.delayed(Duration.zero);
       final e = idx[i];
       if (scope != null && !scope.contains(e.book)) continue;
       var ok = true;
@@ -384,8 +394,6 @@ class BibleRepository extends ChangeNotifier {
       final verse = b.chapters[e.book]![e.chapter]!.verses[e.pos];
       hits.add(BibleSearchHit(e.book, e.chapter, verse.number, verse.text));
       if (hits.length >= limit) break;
-      // Dlhé hľadanie nesmie zamraziť UI.
-      if (i % 4000 == 0) await Future<void>.delayed(Duration.zero);
     }
     return hits;
   }

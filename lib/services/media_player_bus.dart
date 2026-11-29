@@ -301,7 +301,11 @@ class MediaPlayerBus extends ChangeNotifier {
     _currentId = null;
     _contentId = null;
     _finishedId = null;
-    notifyListeners();
+    // Notifikácia v mikroúlohe: stop() volajú aj dispose() obrazoviek
+    // (ruženec, adorácia, krížová cesta, Potulky) — synchrónne
+    // notifyListeners počas odpájania stromu = „markNeedsBuild() called when
+    // widget tree was locked“. Mikroúloha beží hneď po aktuálnom snímku.
+    scheduleMicrotask(notifyListeners);
     try {
       await _player.pause().timeout(const Duration(seconds: 3));
     } catch (e) {

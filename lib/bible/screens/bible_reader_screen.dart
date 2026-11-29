@@ -114,6 +114,16 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
   void _setup(String book, int chapter) {
     final pages = _repo.flatChapters(_t);
     if (pages.isEmpty) return;
+    // Skratka z lectio („jn“, „1kor“) → kód knihy v meta (porovnanie bez
+    // ohľadu na veľkosť písmen ako `meta.book`), inak by čítačka spadla na
+    // začiatok Písma a úryvok by sa nezvýraznil.
+    final canonical = _repo.meta?.book(book)?.code ?? book;
+    if (canonical != book &&
+        _highlightPlace == (widget.book, widget.chapter) &&
+        book == widget.book) {
+      _highlightPlace = (canonical, widget.chapter);
+    }
+    book = canonical;
     var i = pages.indexOf((book, chapter));
     if (i < 0) {
       // Kapitola v tomto preklade nie je (iné číslovanie) → začiatok knihy.

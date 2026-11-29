@@ -36,6 +36,13 @@ void main() {
       final r = BibleRef.parse('Jn  10 ,  1–3')!;
       expect(r.verses, {1, 2, 3});
     });
+    test('rozsah do ďalšej kapitoly', () {
+      final r = BibleRef.parse('Lk 19, 41 - 20, 2')!;
+      expect(r.chapter, 19);
+      expect(r.verses.contains(41), isTrue);
+      expect(r.verses.contains(48), isTrue);
+      expect(r.verses.contains(2), isFalse);
+    });
     test('neplatný vstup', () {
       expect(BibleRef.parse(''), isNull);
       expect(BibleRef.parse(null), isNull);

@@ -107,7 +107,16 @@ class BibleRef {
       if (r == null) continue;
       final a = int.parse(r.group(1)!);
       final b = r.group(2) != null ? int.parse(r.group(2)!) : a;
-      if (b < a || b - a > 200) continue;
+      // „41 - 20, 2“ (Lk 19, 41 - 20, 2): rozsah do ďalšej kapitoly →
+      // v tejto kapitole od verša a do konca (najdlhšia má 176 veršov),
+      // zvyšok patrí ďalšej kapitole.
+      if (b < a) {
+        for (var v = a; v <= 176; v++) {
+          verses.add(v);
+        }
+        break;
+      }
+      if (b - a > 200) continue;
       for (var v = a; v <= b; v++) {
         verses.add(v);
       }
