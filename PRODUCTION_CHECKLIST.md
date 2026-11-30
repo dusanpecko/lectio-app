@@ -1,7 +1,7 @@
 # 📋 Production Checklist & Roadmap — Lectio Divina
 
 > Zostávajúce úlohy pre mobil (Flutter) + backend (Next.js). **Hotový stav appky** → [`PROJECT_AUDIT.md`](PROJECT_AUDIT.md).
-> Vonku: **v11.2.6+6000012** (Advent) · ďalšia: **11.3 = Vianočný darček (Biblia)**, pôvodne plánovaná ako 11.2.7 · Aktualizované: **26. novembra 2026**
+> Vonku: **v11.3.0+6000013** (Vianoce: Biblia, vydaná 30. 11.) · ďalšia: **11.3.1** · Aktualizované: **30. novembra 2026**
 > Podrobná história hotových bodov (návrhy, príčiny chýb, poznámky k vydaniam) je v gite — posledná dlhá verzia súboru: commit `09f5520`.
 
 **Legenda:** `[ ]` = treba urobiť · ⚠️ = blokované / na overenie · ⏸️ = on-hold
