@@ -146,13 +146,20 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
           ),
           // Hrá kapitola Biblie → prehrávač dole (aj keď čítačka už je zavretá).
           ListenableBuilder(
-            listenable: Listenable.merge([MediaPlayerBus.instance, BibleAudioQueue.instance]),
+            listenable: Listenable.merge([
+              MediaPlayerBus.instance,
+              BibleAudioQueue.instance,
+            ]),
             builder: (context, _) => isBibleAudioActive(MediaPlayerBus.instance)
                 ? const SafeArea(
                     top: false,
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
-                        AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.sm),
+                        AppSpacing.lg,
+                        AppSpacing.sm,
+                        AppSpacing.lg,
+                        AppSpacing.sm,
+                      ),
                       child: BibleNowPlayingCard(),
                     ),
                   )
@@ -193,16 +200,22 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
 
   List<Widget> _shortcuts(BuildContext context, BibleMeta meta) {
     final out = <Widget>[];
-    final last = _repo.lastPlace;
-    final lastBook = last != null ? meta.book(last.book) : null;
-    if (last != null && lastBook != null) {
+    // Pokračovať zvlášť v Starom a Novom zákone (dve karty, ak sú obe).
+    final places = _repo.lastPlaces
+        .where((p) => meta.book(p.book) != null)
+        .toList();
+    for (final last in places) {
+      final lastBook = meta.book(last.book)!;
+      final testament = places.length > 1
+          ? ' · ${tr(lastBook.isNewTestament ? 'bible_module.new_testament' : 'bible_module.old_testament')}'
+          : '';
       out.add(
         _ShortcutCard(
           icon: Icons.auto_stories_rounded,
-          label: tr('bible_module.continue'),
+          label: '${tr('bible_module.continue')}$testament',
           title: '${lastBook.name} ${bibleChapterLabel(last.chapter)}',
           onTap: () => _open(last.book, last.chapter),
-          onDismiss: _repo.clearLastPlace,
+          onDismiss: () => _repo.clearLastPlace(last),
         ),
       );
     }

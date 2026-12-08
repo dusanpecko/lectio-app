@@ -60,6 +60,10 @@ class BibleRepository extends ChangeNotifier {
   static const defaultTranslation = 'SSV';
   static const _kTranslation = 'bible.translation';
   static const _kLast = 'bible.last';
+  // Miesto zvlášť pre Starý a Nový zákon (podnet používateľky 8. 12. 2026:
+  // počúva paralelne SZ aj NZ, „Pokračovať“ si pamätal len jedno).
+  static const _kLastOt = 'bible.last.OT';
+  static const _kLastNt = 'bible.last.NT';
 
   String get _baseUrl =>
       dotenv.env['NEXT_PUBLIC_BACKEND_URL'] ?? 'https://www.lectio.one';
@@ -70,8 +74,27 @@ class BibleRepository extends ChangeNotifier {
   String _translation = defaultTranslation;
   String get translation => _translation;
 
-  BiblePlace? _last;
-  BiblePlace? get lastPlace => _last;
+  BiblePlace? _last; // naposledy otvorené (kvôli poradiu kariet)
+  BiblePlace? _lastOt;
+  BiblePlace? _lastNt;
+
+  /// Nový zákon? null = meta ešte nie je načítaná.
+  bool? isNewTestament(String book) => _meta?.book(book)?.isNewTestament;
+
+  /// Kde pokračovať: najprv naposledy otvorené, potom miesto v druhom
+  /// zákone (ak je). Najviac dve položky, každá z iného zákona.
+  List<BiblePlace> get lastPlaces {
+    final out = <BiblePlace>[];
+    final seen = <bool?>{};
+    for (final p in [_last, _lastOt, _lastNt]) {
+      if (p == null) continue;
+      final nt = isNewTestament(p.book);
+      if (seen.contains(nt)) continue;
+      seen.add(nt);
+      out.add(p);
+    }
+    return out;
+  }
 
   /// Dnešné lectio (súradnica, napr. „Lk 21, 5-11“) — nastavuje home, aby
   /// kapitola Biblie vedela ukázať „K tomuto úryvku je dnešné lectio“.
@@ -121,6 +144,8 @@ class BibleRepository extends ChangeNotifier {
             _ => defaultTranslation,
           };
       _last = BiblePlace.decode(prefs.getString(_kLast));
+      _lastOt = BiblePlace.decode(prefs.getString(_kLastOt));
+      _lastNt = BiblePlace.decode(prefs.getString(_kLastNt));
 
       final support = await getApplicationSupportDirectory();
       _dir = Directory('${support.path}/bible');
@@ -205,22 +230,40 @@ class BibleRepository extends ChangeNotifier {
 
   void touch() => notifyListeners();
 
-  /// Skryje „Pokračovať v čítaní“ (pri ďalšom čítaní sa pozícia uloží znova).
-  Future<void> clearLastPlace() async {
-    _last = null;
+  /// Skryje „Pokračovať v čítaní“ pre zákon, do ktorého patrí [place]
+  /// (pri ďalšom čítaní sa pozícia uloží znova).
+  Future<void> clearLastPlace(BiblePlace place) async {
+    final nt = isNewTestament(place.book);
+    bool same(BiblePlace? p) => p != null && isNewTestament(p.book) == nt;
+    if (same(_last)) _last = null;
+    if (same(_lastOt)) _lastOt = null;
+    if (same(_lastNt)) _lastNt = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_kLast);
+    if (_last == null) await prefs.remove(_kLast);
+    if (_lastOt == null) await prefs.remove(_kLastOt);
+    if (_lastNt == null) await prefs.remove(_kLastNt);
   }
 
   Future<void> saveLastPlace(BiblePlace place) async {
+    // Prechod zo starších verzií: jediné uložené miesto zaradíme do jeho
+    // zákona skôr, než ho prepíše miesto z druhého zákona.
+    final prev = _last;
+    final prevNt = prev != null ? isNewTestament(prev.book) : null;
+    if (prevNt == false && _lastOt == null) _lastOt = prev;
+    if (prevNt == true && _lastNt == null) _lastNt = prev;
     _last = place;
+    final nt = isNewTestament(place.book);
+    if (nt == true) _lastNt = place;
+    if (nt == false) _lastOt = place;
     // Úvod Biblie (karta „Pokračovať v čítaní“) je pod čítačkou v zásobníku —
     // bez notifikácie by po návrate ukazoval starú kapitolu. Až po snímke,
     // lebo sa volá aj z nastavenia strán v čítačke.
     SchedulerBinding.instance.addPostFrameCallback((_) => notifyListeners());
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kLast, place.encode());
+    if (_lastNt != null) await prefs.setString(_kLastNt, _lastNt!.encode());
+    if (_lastOt != null) await prefs.setString(_kLastOt, _lastOt!.encode());
   }
 
   // ── Offline balíky ───────────────────────────────────────────────────────
@@ -428,7 +471,11 @@ class BibleRepository extends ChangeNotifier {
           final j = jsonDecode(res.body) as Map;
           final url = j['url'] as String?;
           if (local != null && url == local.url) {
-            return BibleAudioResult(BibleAudioStatus.ok, local.path, local.verses);
+            return BibleAudioResult(
+              BibleAudioStatus.ok,
+              local.path,
+              local.verses,
+            );
           }
           final verses = [
             for (final v in (j['verses'] as List? ?? const []))
@@ -454,7 +501,11 @@ class BibleRepository extends ChangeNotifier {
           e is TimeoutException ||
           e is http.ClientException) {
         if (local != null) {
-          return BibleAudioResult(BibleAudioStatus.ok, local.path, local.verses);
+          return BibleAudioResult(
+            BibleAudioStatus.ok,
+            local.path,
+            local.verses,
+          );
         }
         return const BibleAudioResult(BibleAudioStatus.offline);
       }

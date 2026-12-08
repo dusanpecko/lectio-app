@@ -11,7 +11,8 @@ import 'bible_models.dart';
 import 'bible_repository.dart';
 import 'widgets/bible_book_picker.dart';
 
-String bibleAudioId(String t, String book, int chapter) => 'bible:$t:$book:$chapter';
+String bibleAudioId(String t, String book, int chapter) =>
+    'bible:$t:$book:$chapter';
 
 /// Počúvanie Biblie po kapitolách — žije počas celého behu appky, nie len
 /// v čítačke (Dušan 29. 11. 2026: „pustím kapitolu, odídem — má pokračovať
@@ -31,9 +32,11 @@ class BibleAudioQueue extends ChangeNotifier {
       if (!playing) _rememberPosition();
     });
     SharedPreferences.getInstance().then((p) {
-      final raw = p.getString(_kResume)?.split('|');
-      if (raw != null && raw.length == 2) {
-        _resume = (id: raw[0], ms: int.tryParse(raw[1]) ?? 0);
+      for (final key in [_kResume, '$_kResume.OT', '$_kResume.NT']) {
+        final raw = p.getString(key)?.split('|');
+        if (raw != null && raw.length == 2) {
+          _resumes[key] = (id: raw[0], ms: int.tryParse(raw[1]) ?? 0);
+        }
       }
     });
   }
@@ -55,14 +58,24 @@ class BibleAudioQueue extends ChangeNotifier {
   // ── Pokračovať v počúvaní (Dušan 29. 11.) ─────────────────────────────────
   // Kde sa počúvanie zastavilo (✕ / pauza): kapitola + čas. Pri ďalšom
   // spustení tej istej kapitoly sa pokračuje odtiaľ, nie od začiatku.
+  // Zvlášť pre Starý a Nový zákon (8. 12. 2026) — kľúč `bible_audio_resume.OT`
+  // / `.NT`; samotný `bible_audio_resume` je záznam zo starších verzií.
   static const _kResume = 'bible_audio_resume';
-  ({String id, int ms})? _resume;
+  final Map<String, ({String id, int ms})> _resumes = {};
 
   /// Miesto, odkiaľ pokračovať v kapitole [id] (null = od začiatku).
   Duration? resumePositionFor(String id) {
-    final r = _resume;
-    if (r == null || r.id != id || r.ms < 5000) return null;
-    return Duration(milliseconds: r.ms);
+    for (final r in _resumes.values) {
+      if (r.id == id && r.ms >= 5000) return Duration(milliseconds: r.ms);
+    }
+    return null;
+  }
+
+  /// Kľúč záznamu podľa zákona kapitoly (bible:t:kniha:kapitola).
+  String _resumeKey(String id) {
+    final parts = id.split(':');
+    final nt = parts.length >= 3 ? _repo.isNewTestament(parts[2]) : null;
+    return nt == null ? _kResume : '$_kResume.${nt ? 'NT' : 'OT'}';
   }
 
   void _rememberPosition() {
@@ -71,18 +84,41 @@ class BibleAudioQueue extends ChangeNotifier {
     if (_bus.playerState.processingState == ProcessingState.completed) return;
     final ms = _bus.position.inMilliseconds;
     if (ms < 5000) return; // začiatok kapitoly / práve načítaná ďalšia
-    _saveResume((id: id, ms: ms));
+    _saveResume(_resumeKey(id), (id: id, ms: ms));
   }
 
-  void _saveResume(({String id, int ms})? r) {
-    _resume = r;
+  void _saveResume(String key, ({String id, int ms})? r) {
+    if (r == null) {
+      _resumes.remove(key);
+    } else {
+      _resumes[key] = r;
+    }
+    // Starý spoločný záznam (staršie verzie) presunieme pod jeho zákon.
+    final legacy = _resumes[_kResume];
+    final legacyKey = legacy != null ? _resumeKey(legacy.id) : _kResume;
+    final migrate = key != _kResume && legacyKey != _kResume;
+    if (migrate) {
+      _resumes.remove(_kResume);
+      if (legacyKey != key) _resumes[legacyKey] ??= legacy!;
+    }
+    final snapshot = Map.of(_resumes);
     SharedPreferences.getInstance().then((p) {
-      if (r == null) {
-        p.remove(_kResume);
-      } else {
-        p.setString(_kResume, '${r.id}|${r.ms}');
+      for (final e in snapshot.entries) {
+        p.setString(e.key, '${e.value.id}|${e.value.ms}');
       }
+      if (r == null) {
+        p.remove(key);
+      } else {
+        p.setString(key, '${r.id}|${r.ms}');
+      }
+      if (migrate) p.remove(_kResume);
     });
+  }
+
+  void _clearResumeFor(String id) {
+    for (final e in _resumes.entries.toList()) {
+      if (e.value.id == id) _saveResume(e.key, null);
+    }
   }
 
   String title(String book, int chapter) =>
@@ -133,9 +169,12 @@ class BibleAudioQueue extends ChangeNotifier {
   Future<void> _onState(ProcessingState s) async {
     if (s != ProcessingState.completed) return;
     // Dohraná kapitola → miesto na pokračovanie už neplatí.
-    if (_resume?.id == _bus.currentId) _saveResume(null);
+    final done = _bus.currentId;
+    if (done != null) _clearResumeFor(done);
     if (!autoContinue) return;
-    appLogger.d('🎧 BibleAudioQueue: dohrané ${_bus.currentId} → ďalšia kapitola');
+    appLogger.d(
+      '🎧 BibleAudioQueue: dohrané ${_bus.currentId} → ďalšia kapitola',
+    );
     final id = _bus.currentId;
     if (id == null || !id.startsWith('bible:')) return;
     final parts = id.split(':');

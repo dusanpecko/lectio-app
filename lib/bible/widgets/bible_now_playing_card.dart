@@ -34,9 +34,9 @@ class BibleNowPlayingCard extends StatelessWidget {
   // „1. kapitola“, kým hrala tretia).
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: MediaPlayerBus.instance,
-        builder: (context, _) => _buildCard(context),
-      );
+    listenable: MediaPlayerBus.instance,
+    builder: (context, _) => _buildCard(context),
+  );
 
   Widget _buildCard(BuildContext context) {
     final bus = MediaPlayerBus.instance;
@@ -46,7 +46,8 @@ class BibleNowPlayingCard extends StatelessWidget {
     final translation = parts[1];
     final bookCode = parts[2];
     final chapter = int.tryParse(parts[3]) ?? 0;
-    final bookName = BibleRepository.instance.meta?.book(bookCode)?.name ?? bookCode;
+    final bookName =
+        BibleRepository.instance.meta?.book(bookCode)?.name ?? bookCode;
     final title = '$bookName ${bibleChapterLabel(chapter)}';
 
     void openChapter() {
@@ -76,14 +77,19 @@ class BibleNowPlayingCard extends StatelessWidget {
         initialData: bus.playerState,
         builder: (context, stateSnap) {
           final st = stateSnap.data;
-          final isPlaying = (st?.playing ?? false) &&
+          final isPlaying =
+              (st?.playing ?? false) &&
               st?.processingState != ProcessingState.completed;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(Icons.menu_book_rounded, size: 16, color: HomeV2.primary),
+                  Icon(
+                    Icons.menu_book_rounded,
+                    size: 16,
+                    color: HomeV2.primary,
+                  ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
@@ -100,7 +106,11 @@ class BibleNowPlayingCard extends StatelessWidget {
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     tooltip: tr('bible_module.stop_audio'),
-                    icon: Icon(Icons.close_rounded, size: 20, color: HomeV2.textMuted(context)),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: HomeV2.textMuted(context),
+                    ),
                     onPressed: () {
                       HapticFeedback.lightImpact();
                       BibleAudioQueue.instance.stop();
@@ -122,7 +132,9 @@ class BibleNowPlayingCard extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Icon(
-                          isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                          isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
                           color: Colors.white,
                           size: 28,
                         ),
@@ -158,7 +170,10 @@ class BibleNowPlayingCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded, color: HomeV2.textMuted(context)),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: HomeV2.textMuted(context),
+                  ),
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -169,29 +184,49 @@ class BibleNowPlayingCard extends StatelessWidget {
                   final dur = bus.duration ?? Duration.zero;
                   final max = dur.inMilliseconds.toDouble();
                   final value = max > 0
-                      ? pos.inMilliseconds.clamp(0, dur.inMilliseconds).toDouble()
+                      ? pos.inMilliseconds
+                            .clamp(0, dur.inMilliseconds)
+                            .toDouble()
                       : 0.0;
                   return Row(
                     children: [
-                      Text(_fmt(pos), style: TextStyle(fontSize: 12, color: HomeV2.textMuted(context))),
+                      Text(
+                        _fmt(pos),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: HomeV2.textMuted(context),
+                        ),
+                      ),
                       Expanded(
                         child: SliderTheme(
                           data: SliderTheme.of(context).copyWith(
                             trackHeight: 3,
-                            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 6,
+                            ),
+                            overlayShape: const RoundSliderOverlayShape(
+                              overlayRadius: 14,
+                            ),
                           ),
                           child: Slider(
                             value: value,
                             max: max > 0 ? max : 1,
                             activeColor: HomeV2.primary,
                             onChanged: max > 0
-                                ? (v) => bus.seek(Duration(milliseconds: v.round()))
+                                ? (v) => bus.seek(
+                                    Duration(milliseconds: v.round()),
+                                  )
                                 : null,
                           ),
                         ),
                       ),
-                      Text(_fmt(dur), style: TextStyle(fontSize: 12, color: HomeV2.textMuted(context))),
+                      Text(
+                        _fmt(dur),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: HomeV2.textMuted(context),
+                        ),
+                      ),
                     ],
                   );
                 },
