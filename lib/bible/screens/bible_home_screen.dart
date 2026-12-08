@@ -124,7 +124,6 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
                     ),
                     children: [
                       ..._shortcuts(context, meta),
-                      ..._recent(context, meta),
                       _translationRow(context, meta),
                       _offlineBanner(context),
                       const SizedBox(height: AppSpacing.lg),
@@ -203,16 +202,25 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
 
   List<Widget> _shortcuts(BuildContext context, BibleMeta meta) {
     final out = <Widget>[];
-    final last = _repo.lastPlace;
-    final lastBook = last != null ? meta.book(last.book) : null;
-    if (last != null && lastBook != null) {
+    // Pokračovať — jedna karta, v nej naposledy čítané/počúvané knihy
+    // (najviac 5, Dušan 8. 12.: dve karty pod sebou boli škaredé).
+    final recent = _repo.recentPlaces
+        .where((p) => meta.book(p.book) != null)
+        .toList();
+    if (recent.isNotEmpty) {
       out.add(
-        _ShortcutCard(
-          icon: Icons.auto_stories_rounded,
-          label: _pausedLabel(tr('bible_module.continue'), last),
-          title: '${lastBook.name} ${bibleChapterLabel(last.chapter)}',
-          onTap: () => _open(last.book, last.chapter),
-          onDismiss: _repo.clearLastPlace,
+        _ContinueCard(
+          rows: [
+            for (final p in recent)
+              (
+                place: p,
+                title:
+                    '${meta.book(p.book)!.name} ${bibleChapterLabel(p.chapter)}',
+                pausedAt: _pausedAt(p),
+              ),
+          ],
+          onOpen: (p) => _open(p.book, p.chapter),
+          onRemove: _repo.removeRecent,
         ),
       );
     }
@@ -239,49 +247,6 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
   /// Čas, kde sa počúvanie kapitoly zastavilo (null = nepočúvaná / od začiatku).
   Duration? _pausedAt(BiblePlace p) => BibleAudioQueue.instance
       .resumePositionFor(bibleAudioId(p.translation, p.book, p.chapter));
-
-  String _pausedLabel(String label, BiblePlace p) {
-    final at = _pausedAt(p);
-    return at == null
-        ? label
-        : '$label · ${tr('bible_module.paused_at', args: [_mmss(at)])}';
-  }
-
-  static String _mmss(Duration d) =>
-      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-
-  /// Naposledy čítané a počúvané (8. 12. 2026) — jedna položka na knihu,
-  /// najviac 5; prvá je karta „Pokračovať“ hore, tu ostatné.
-  List<Widget> _recent(BuildContext context, BibleMeta meta) {
-    final rest = _repo.recentPlaces
-        .skip(1)
-        .where((p) => meta.book(p.book) != null)
-        .toList();
-    if (rest.isEmpty) return const [];
-    return [
-      Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-        child: Text(
-          tr('bible_module.recent'),
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: HomeV2.textDark(context),
-          ),
-        ),
-      ),
-      for (final p in rest)
-        _ShortcutCard(
-          icon: _pausedAt(p) != null
-              ? Icons.headphones_rounded
-              : Icons.auto_stories_rounded,
-          label: _pausedLabel(tr('bible_module.continue'), p),
-          title: '${meta.book(p.book)!.name} ${bibleChapterLabel(p.chapter)}',
-          onTap: () => _open(p.book, p.chapter),
-          onDismiss: () => _repo.removeRecent(p),
-        ),
-      const SizedBox(height: AppSpacing.md),
-    ];
-  }
 
   Widget _translationRow(BuildContext context, BibleMeta meta) {
     final t = meta.translation(_repo.translation);
@@ -446,6 +411,144 @@ class _ShortcutCard extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+String _mmss(Duration d) =>
+    '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+typedef _ContinueRow = ({BiblePlace place, String title, Duration? pausedAt});
+
+/// „Pokračovať v čítaní“ — jedna karta, riadok na knihu (najnovšia hore,
+/// výraznejšia). Riadok potiahnutím do strany odstránite.
+class _ContinueCard extends StatelessWidget {
+  final List<_ContinueRow> rows;
+  final void Function(BiblePlace) onOpen;
+  final void Function(BiblePlace) onRemove;
+  const _ContinueCard({
+    required this.rows,
+    required this.onOpen,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = HomeV2.iconAccent(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Material(
+        color: HomeV2.card(context),
+        borderRadius: BorderRadius.circular(HomeV2.radiusSm),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.xs,
+              ),
+              child: Text(
+                tr('bible_module.continue'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: HomeV2.textMuted(context),
+                ),
+              ),
+            ),
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i == 1)
+                Divider(
+                  height: 1,
+                  indent: AppSpacing.lg,
+                  endIndent: AppSpacing.lg,
+                  color: HomeV2.textMuted(context).withValues(alpha: 0.2),
+                ),
+              Dismissible(
+                key: ValueKey('recent_${rows[i].place.book}'),
+                onDismissed: (_) => onRemove(rows[i].place),
+                background: Container(color: accent.withValues(alpha: 0.08)),
+                child: _row(context, rows[i], first: i == 0, accent: accent),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xs),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    _ContinueRow r, {
+    required bool first,
+    required Color accent,
+  }) {
+    final box = first ? 42.0 : 32.0;
+    return InkWell(
+      onTap: () => onOpen(r.place),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          first ? AppSpacing.sm : 10,
+          AppSpacing.md,
+          first ? AppSpacing.md : 10,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: box,
+              height: box,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(first ? 12 : 9),
+              ),
+              child: Icon(
+                r.pausedAt != null
+                    ? Icons.headphones_rounded
+                    : Icons.auto_stories_rounded,
+                color: accent,
+                size: first ? 24 : 18,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                r.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: first
+                    ? HomeV2.serifTitle(
+                        context,
+                        size: 18,
+                        weight: FontWeight.w600,
+                      )
+                    : TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: HomeV2.textDark(context),
+                      ),
+              ),
+            ),
+            if (r.pausedAt != null)
+              Padding(
+                padding: const EdgeInsets.only(left: AppSpacing.sm),
+                child: Text(
+                  _mmss(r.pausedAt!),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: HomeV2.textMuted(context),
+                  ),
+                ),
+              ),
+            Icon(Icons.chevron_right_rounded, color: HomeV2.textMuted(context)),
+          ],
         ),
       ),
     );

@@ -2196,9 +2196,7 @@
     "offline_audio_downloaded": "Ďalšie stiahnuté knihy ({} MB spolu)",
     "offline_audio_nothing": "K tejto knihe ešte nie je audio.",
     "offline_audio_no_internet": "Na stiahnutie treba internet. Skúste to znova s pripojením.",
-    "offline_audio_open": "Počúvanie bez internetu",
-    "recent": "Naposledy čítané a počúvané",
-    "paused_at": "zastavené v {}"
+    "offline_audio_open": "Počúvanie bez internetu"
   },
   "potulky": {
     "title": "Potulky Bibliou",
