@@ -10,8 +10,18 @@ void main() {
   });
 
   test('ostatné obrazovky na výšku', () {
-    for (final name in ['/lectio', '/donation/potulky', '/bible/reader', '/', null]) {
-      expect(OrientationRouteObserver.wantsLandscape(name), isFalse, reason: '$name');
+    for (final name in [
+      '/lectio',
+      '/donation/potulky',
+      '/bible/reader',
+      '/',
+      null,
+    ]) {
+      expect(
+        OrientationRouteObserver.wantsLandscape(name),
+        isFalse,
+        reason: '$name',
+      );
     }
   });
 }

@@ -17,7 +17,9 @@ void main() {
     }
   });
 
-  testWidgets('pri pozadí sa akcia nespustí, po návrate do popredia áno', (tester) async {
+  testWidgets('pri pozadí sa akcia nespustí, po návrate do popredia áno', (
+    tester,
+  ) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     var called = 0;
     final f = ForegroundGate.whenForeground(
@@ -33,7 +35,9 @@ void main() {
     expect(called, 1);
   });
 
-  testWidgets('ostane na pozadí → po čase sa vzdá, nič nezapíše', (tester) async {
+  testWidgets('ostane na pozadí → po čase sa vzdá, nič nezapíše', (
+    tester,
+  ) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     var called = 0;
     final f = ForegroundGate.whenForeground(

@@ -14,12 +14,17 @@ void main() {
   });
 
   test('prázdna sada → prázdny zoznam (vstavané obrázky)', () {
-    expect(HeroImageService.parseResponse('{"season":"ordinary","images":[]}'), isEmpty);
+    expect(
+      HeroImageService.parseResponse('{"season":"ordinary","images":[]}'),
+      isEmpty,
+    );
   });
 
   test('uložený zoznam — pokazený alebo chýbajúci = prázdny', () {
     expect(HeroImageService.decodeList(null), isEmpty);
     expect(HeroImageService.decodeList('nie json'), isEmpty);
-    expect(HeroImageService.decodeList('["https://x.sk/a.webp"]'), ['https://x.sk/a.webp']);
+    expect(HeroImageService.decodeList('["https://x.sk/a.webp"]'), [
+      'https://x.sk/a.webp',
+    ]);
   });
 }

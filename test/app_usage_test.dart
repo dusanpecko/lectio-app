@@ -13,7 +13,8 @@ void main() {
 
   Future<List<int>> stored() async {
     final prefs = await SharedPreferences.getInstance();
-    final m = jsonDecode(prefs.getString('app_usage_v1')!) as Map<String, dynamic>;
+    final m =
+        jsonDecode(prefs.getString('app_usage_v1')!) as Map<String, dynamic>;
     return (m[today] as List).cast<int>();
   }
 
@@ -26,7 +27,9 @@ void main() {
 
   test('starý záznam (11.2.5–11.3.0, len 2 čísla) sa doplní nulami', () async {
     SharedPreferences.setMockInitialValues({
-      'app_usage_v1': jsonEncode({today: [120, 300]}),
+      'app_usage_v1': jsonEncode({
+        today: [120, 300],
+      }),
     });
     await AppActivityService.instance.addListenSeconds(10, lectio: true);
     expect(await stored(), [120, 310, 0, 10]);
@@ -35,11 +38,14 @@ void main() {
   test('záznamy staršie ako 7 dní sa zmažú', () async {
     final old = day(DateTime.now().subtract(const Duration(days: 9)));
     SharedPreferences.setMockInitialValues({
-      'app_usage_v1': jsonEncode({old: [1, 1, 1, 1]}),
+      'app_usage_v1': jsonEncode({
+        old: [1, 1, 1, 1],
+      }),
     });
     await AppActivityService.instance.addListenSeconds(5);
     final prefs = await SharedPreferences.getInstance();
-    final m = jsonDecode(prefs.getString('app_usage_v1')!) as Map<String, dynamic>;
+    final m =
+        jsonDecode(prefs.getString('app_usage_v1')!) as Map<String, dynamic>;
     expect(m.keys, [today]);
   });
 }

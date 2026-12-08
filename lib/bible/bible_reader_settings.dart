@@ -3,9 +3,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../shared/app_colors.dart';
 
-// Sépia je od 11.3.1 aj téma celej appky (Nastavenia → Téma). Čítačka ju
-// preberá cez „Podľa appky“ alebo si ju človek zvolí len pre Bibliu.
-enum BibleReaderTheme { system, light, sepia, night }
+// Farby čítačky sa riadia témou appky (Nastavenia → Téma: svetlá, sépia,
+// tmavá). Vlastný režim Biblie zrušený 8. 12. (Dušan: „nechajme len
+// v nastaveniach aplikácie“).
 
 /// Farby čítačky podľa zvoleného režimu.
 class BiblePalette {
@@ -72,8 +72,6 @@ class BibleReaderSettings extends ChangeNotifier {
 
   double _fontSize = 21;
   double get fontSize => _fontSize;
-  BibleReaderTheme _theme = BibleReaderTheme.system;
-  BibleReaderTheme get theme => _theme;
 
   /// false = písmo appky (ako lectio), true = knižné pätkové (Cormorant).
   bool _serif = false;
@@ -85,11 +83,7 @@ class BibleReaderSettings extends ChangeNotifier {
     _loaded = true;
     final prefs = await SharedPreferences.getInstance();
     _fontSize = (prefs.getDouble(_kFont) ?? _fontSize).clamp(minFont, maxFont);
-    final t = prefs.getString(_kTheme);
-    _theme = BibleReaderTheme.values.firstWhere(
-      (e) => e.name == t,
-      orElse: () => BibleReaderTheme.system,
-    );
+    await prefs.remove(_kTheme); // starý režim Biblie (do 11.3.1)
     _serif = prefs.getBool(_kSerif) ?? false;
     notifyListeners();
   }
@@ -108,26 +102,8 @@ class BibleReaderSettings extends ChangeNotifier {
     await prefs.setBool(_kSerif, v);
   }
 
-  Future<void> setTheme(BibleReaderTheme t) async {
-    _theme = t;
-    notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kTheme, t.name);
-  }
-
   BiblePalette palette(BuildContext context) {
-    switch (_theme) {
-      case BibleReaderTheme.light:
-        return BiblePalette.light;
-      case BibleReaderTheme.sepia:
-        return BiblePalette.sepia;
-      case BibleReaderTheme.night:
-        return BiblePalette.night;
-      case BibleReaderTheme.system:
-        if (AppColors.isDark(context)) return BiblePalette.night;
-        return AppColors.isSepia(context)
-            ? BiblePalette.sepia
-            : BiblePalette.light;
-    }
+    if (AppColors.isDark(context)) return BiblePalette.night;
+    return AppColors.isSepia(context) ? BiblePalette.sepia : BiblePalette.light;
   }
 }

@@ -261,15 +261,19 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
     showBibleSettingsSheet(
       context,
       title: tr('settings'),
-      top: (ctx) => [
+      top: (ctx, p) => [
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.translate_rounded, color: HomeV2.iconAccent(ctx)),
-          title: Text(tr('bible_module.translation')),
+          leading: Icon(Icons.translate_rounded, color: p.accent),
+          title: Text(
+            tr('bible_module.translation'),
+            style: TextStyle(color: p.text),
+          ),
           subtitle: Text(
             meta.translation(_repo.translation)?.name ?? _repo.translation,
+            style: TextStyle(color: p.muted),
           ),
-          trailing: const Icon(Icons.chevron_right_rounded),
+          trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
           onTap: () {
             Navigator.pop(ctx);
             showBibleTranslationSheet(context);

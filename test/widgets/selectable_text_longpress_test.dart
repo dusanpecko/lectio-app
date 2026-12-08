@@ -12,37 +12,42 @@ void main() {
       'nepovstalo nič z toho, čo povstalo. V ňom bol život a život bol svetlom ľudí.';
 
   Widget host(Widget textWidget) => MaterialApp(
-        home: Scaffold(
-          body: PageView(
+    home: Scaffold(
+      body: PageView(
+        children: [
+          Column(
             children: [
-              Column(
-                children: [
-                  const SizedBox(height: 40),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {},
-                        child: textWidget,
-                      ),
-                    ),
+              const SizedBox(height: 40),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {},
+                    child: textWidget,
                   ),
-                ],
+                ),
               ),
-              const SizedBox(),
             ],
           ),
-        ),
-      );
+          const SizedBox(),
+        ],
+      ),
+    ),
+  );
 
-  testWidgets('SelectableText: dlhý stisk vyberie slovo bez výnimky', (tester) async {
+  testWidgets('SelectableText: dlhý stisk vyberie slovo bez výnimky', (
+    tester,
+  ) async {
     await tester.pumpWidget(host(const SelectableText(longText)));
     await tester.longPress(find.byType(SelectableText));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     final state = tester.state<EditableTextState>(find.byType(EditableText));
-    expect(state.textEditingValue.selection.isCollapsed, isFalse,
-        reason: 'po dlhom stisku má byť vybraté slovo');
+    expect(
+      state.textEditingValue.selection.isCollapsed,
+      isFalse,
+      reason: 'po dlhom stisku má byť vybraté slovo',
+    );
   });
 
   testWidgets('SelectionArea + Text: dlhý stisk bez výnimky', (tester) async {

@@ -22,12 +22,21 @@ void main() {
       expect(all.resolveAudio('long'), (url: 'L', variant: 'long'));
       expect(all.resolveAudio('nezname').url, 'L');
     });
-    test('dva hlasy bez hudby', () => expect(all.resolveAudio('short').url, 'S'));
+    test(
+      'dva hlasy bez hudby',
+      () => expect(all.resolveAudio('short').url, 'S'),
+    );
     test('jeden hlas + hudba', () {
-      expect(all.resolveAudio('long', oneVoice: true), (url: 'L1', variant: 'long_1v'));
+      expect(all.resolveAudio('long', oneVoice: true), (
+        url: 'L1',
+        variant: 'long_1v',
+      ));
     });
     test('jeden hlas bez hudby', () {
-      expect(all.resolveAudio('short', oneVoice: true), (url: 'S1', variant: 'short_1v'));
+      expect(all.resolveAudio('short', oneVoice: true), (
+        url: 'S1',
+        variant: 'short_1v',
+      ));
     });
     test('deň bez jednohlasu → dva hlasy s rovnakou hudbou', () {
       final old = ep(l: 'L', s: 'S');
@@ -35,15 +44,31 @@ void main() {
       expect(old.resolveAudio('short', oneVoice: true).url, 'S');
     });
     test('nič kombinované → podcast', () {
-      expect(ep().resolveAudio('long'), (url: 'podcast.mp3', variant: 'podcast'));
+      expect(ep().resolveAudio('long'), (
+        url: 'podcast.mp3',
+        variant: 'podcast',
+      ));
     });
   });
 
   group('stepAudio', () {
-    final data = {'lectio_audio': 'a', 'lectio_audio_1v': 'b', 'oratio_audio': 'c'};
-    test('jeden hlas berie *_1v', () => expect(LectioAudioMode.stepAudio(data, 'lectio_audio', true), 'b'));
-    test('dva hlasy berú pôvodné', () => expect(LectioAudioMode.stepAudio(data, 'lectio_audio', false), 'a'));
-    test('oratio nemá variant', () => expect(LectioAudioMode.stepAudio(data, 'oratio_audio', true), 'c'));
+    final data = {
+      'lectio_audio': 'a',
+      'lectio_audio_1v': 'b',
+      'oratio_audio': 'c',
+    };
+    test(
+      'jeden hlas berie *_1v',
+      () => expect(LectioAudioMode.stepAudio(data, 'lectio_audio', true), 'b'),
+    );
+    test(
+      'dva hlasy berú pôvodné',
+      () => expect(LectioAudioMode.stepAudio(data, 'lectio_audio', false), 'a'),
+    );
+    test(
+      'oratio nemá variant',
+      () => expect(LectioAudioMode.stepAudio(data, 'oratio_audio', true), 'c'),
+    );
   });
 
   test('normalize: hodnoty zo starších verzií', () {
@@ -53,8 +78,14 @@ void main() {
   });
 
   test('Umami variant z ID média (long_1v nesmie byť „1v“)', () {
-    expect(MediaPlayerBus.variantOfForTest('lectio_audio_12_long_1v'), 'long_1v');
-    expect(MediaPlayerBus.variantOfForTest('lectio_audio_a1b2-c3_short'), 'short');
+    expect(
+      MediaPlayerBus.variantOfForTest('lectio_audio_12_long_1v'),
+      'long_1v',
+    );
+    expect(
+      MediaPlayerBus.variantOfForTest('lectio_audio_a1b2-c3_short'),
+      'short',
+    );
     expect(MediaPlayerBus.variantOfForTest('podcast_5'), 'podcast');
   });
 }

@@ -12,11 +12,17 @@ void main() {
 
   test('bez dvojbodky alebo s dlhým úvodom ostane text celý', () {
     expect(splitIntro('Blahoslavení chudobní duchom.').$1, isNull);
-    expect(splitIntro('${'a' * 70}: zvyšok textu, ktorý je dosť dlhý').$1, isNull);
+    expect(
+      splitIntro('${'a' * 70}: zvyšok textu, ktorý je dosť dlhý').$1,
+      isNull,
+    );
   });
 
   test('úvod s koncom vety alebo krátky zvyšok sa neoddelí', () {
-    expect(splitIntro('Pane. Ty vieš: všetko ti je známe, aj to skryté.').$1, isNull);
+    expect(
+      splitIntro('Pane. Ty vieš: všetko ti je známe, aj to skryté.').$1,
+      isNull,
+    );
     expect(splitIntro('Ježiš povedal: Poď.').$1, isNull);
   });
 }

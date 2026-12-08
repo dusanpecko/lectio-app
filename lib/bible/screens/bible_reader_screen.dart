@@ -588,17 +588,23 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
       context,
       title: tr('bible_module.display'),
       bottom: _hasAudio
-          ? (ctx) => [
+          ? (ctx, p) => [
               const SizedBox(height: AppSpacing.lg),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
                   Icons.download_for_offline_outlined,
-                  color: HomeV2.iconAccent(ctx),
+                  color: p.accent,
                 ),
-                title: Text(tr('bible_module.offline_audio_open')),
-                subtitle: Text(_book(_current.$1)?.name ?? _current.$1),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                title: Text(
+                  tr('bible_module.offline_audio_open'),
+                  style: TextStyle(color: p.text),
+                ),
+                subtitle: Text(
+                  _book(_current.$1)?.name ?? _current.$1,
+                  style: TextStyle(color: p.muted),
+                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
                 onTap: () {
                   Navigator.pop(ctx);
                   _openOfflineAudio(_t, _current.$1);

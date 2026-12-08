@@ -8,7 +8,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final repo = BibleRepository.instance;
-  List<String> books() => [for (final p in repo.recentPlaces) '${p.book} ${p.chapter}'];
+  List<String> books() => [
+    for (final p in repo.recentPlaces) '${p.book} ${p.chapter}',
+  ];
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});

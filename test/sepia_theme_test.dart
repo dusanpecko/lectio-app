@@ -31,13 +31,17 @@ void main() {
 
   testWidgets('tokeny a Biblia v sépii', (tester) async {
     late BuildContext ctx;
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.sepia,
-      home: Builder(builder: (c) {
-        ctx = c;
-        return const SizedBox();
-      }),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.sepia,
+        home: Builder(
+          builder: (c) {
+            ctx = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
     expect(AppColors.isSepia(ctx), isTrue);
     expect(HomeV2.background(ctx), AppColors.sepiaBackground);
     expect(HomeV2.card(ctx), AppColors.sepiaCard);
@@ -45,31 +49,19 @@ void main() {
     expect(BibleReaderSettings.instance.palette(ctx), same(BiblePalette.sepia));
   });
 
-  testWidgets('Biblia: sépia zvolená len pre čítačku aj pri svetlej appke', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    late BuildContext ctx;
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light,
-      home: Builder(builder: (c) {
-        ctx = c;
-        return const SizedBox();
-      }),
-    ));
-    final s = BibleReaderSettings.instance;
-    await tester.runAsync(() => s.setTheme(BibleReaderTheme.sepia));
-    expect(s.palette(ctx), same(BiblePalette.sepia));
-    await tester.runAsync(() => s.setTheme(BibleReaderTheme.system));
-  });
-
   testWidgets('svetlá téma ostáva bez zmeny', (tester) async {
     late BuildContext ctx;
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light,
-      home: Builder(builder: (c) {
-        ctx = c;
-        return const SizedBox();
-      }),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (c) {
+            ctx = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
     expect(AppColors.isSepia(ctx), isFalse);
     expect(HomeV2.card(ctx), Colors.white);
     expect(BibleReaderSettings.instance.palette(ctx), same(BiblePalette.light));
