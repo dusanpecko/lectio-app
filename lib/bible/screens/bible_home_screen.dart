@@ -12,6 +12,7 @@ import '../bible_repository.dart';
 import '../bible_text.dart';
 import '../widgets/bible_book_picker.dart';
 import '../widgets/bible_hero.dart';
+import '../widgets/bible_settings_sheet.dart';
 import '../widgets/bible_translation_sheet.dart';
 import 'bible_bookmarks_screen.dart';
 import 'bible_reader_screen.dart';
@@ -115,10 +116,8 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
               // ale ozubené koliesko v hlavičke).
               BibleHeroAction(
                 icon: Icons.settings_outlined,
-                tooltip: tr('bible_module.translation'),
-                onTap: meta == null
-                    ? null
-                    : () => showBibleTranslationSheet(context),
+                tooltip: tr('settings'),
+                onTap: meta == null ? null : () => _openSettings(meta),
               ),
             ],
             subtitle: meta == null ? null : _translationSubtitle(context, meta),
@@ -256,6 +255,30 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
   /// Čas, kde sa počúvanie kapitoly zastavilo (null = nepočúvaná / od začiatku).
   Duration? _pausedAt(BiblePlace p) => BibleAudioQueue.instance
       .resumePositionFor(bibleAudioId(p.translation, p.book, p.chapter));
+
+  /// Ozubené koliesko: preklad + zobrazenie (písmo, farby) na jednom mieste.
+  void _openSettings(BibleMeta meta) {
+    showBibleSettingsSheet(
+      context,
+      title: tr('settings'),
+      top: (ctx) => [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.translate_rounded, color: HomeV2.iconAccent(ctx)),
+          title: Text(tr('bible_module.translation')),
+          subtitle: Text(
+            meta.translation(_repo.translation)?.name ?? _repo.translation,
+          ),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () {
+            Navigator.pop(ctx);
+            showBibleTranslationSheet(context);
+          },
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
+    );
+  }
 
   /// Názov prekladu pod nadpisom — ťuknutím sa otvorí výber prekladu.
   Widget _translationSubtitle(BuildContext context, BibleMeta meta) {

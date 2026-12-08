@@ -23,7 +23,6 @@ import '../bible_reader_settings.dart';
 import '../bible_repository.dart';
 import '../bible_text.dart';
 import '../widgets/bible_book_picker.dart';
-import '../widgets/bible_pill.dart';
 import '../widgets/bible_pray_sheet.dart';
 import '../widgets/bible_translation_sheet.dart';
 import '../../services/error_report_service.dart';
@@ -31,6 +30,7 @@ import '../../widgets/error_report_sheet.dart';
 import '../bible_audio_offline.dart';
 import '../widgets/bible_audio_offline_sheet.dart';
 import '../widgets/bible_verse_image.dart';
+import '../widgets/bible_settings_sheet.dart';
 
 /// Čítačka Biblie — listovanie po kapitolách naprieč celým Písmom.
 class BibleReaderScreen extends StatefulWidget {
@@ -584,100 +584,28 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
   }
 
   void _openDisplaySettings() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: HomeV2.card(context),
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.bottomSheet),
-      builder: (ctx) => ListenableBuilder(
-        listenable: _settings,
-        builder: (ctx, _) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('bible_module.display'),
-                  style: HomeV2.serifTitle(ctx, size: 20),
+    showBibleSettingsSheet(
+      context,
+      title: tr('bible_module.display'),
+      bottom: _hasAudio
+          ? (ctx) => [
+              const SizedBox(height: AppSpacing.lg),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  Icons.download_for_offline_outlined,
+                  color: HomeV2.iconAccent(ctx),
                 ),
-                const SizedBox(height: AppSpacing.lg),
-                Text(tr('bible_module.font_size')),
-                Row(
-                  children: [
-                    const Icon(Icons.text_decrease_rounded, size: 18),
-                    Expanded(
-                      child: Slider(
-                        min: BibleReaderSettings.minFont,
-                        max: BibleReaderSettings.maxFont,
-                        divisions:
-                            (BibleReaderSettings.maxFont -
-                                    BibleReaderSettings.minFont)
-                                .round(),
-                        value: _settings.fontSize,
-                        onChanged: _settings.setFontSize,
-                      ),
-                    ),
-                    const Icon(Icons.text_increase_rounded, size: 22),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(tr('bible_module.font')),
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    BiblePill(
-                      label: tr('bible_module.font_app'),
-                      selected: !_settings.serif,
-                      onTap: () => _settings.setSerif(false),
-                    ),
-                    BiblePill(
-                      label: tr('bible_module.font_serif'),
-                      labelStyle: GoogleFonts.cormorantGaramond(fontSize: 17),
-                      selected: _settings.serif,
-                      onTap: () => _settings.setSerif(true),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Text(tr('bible_module.mode')),
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final t in BibleReaderTheme.values)
-                      BiblePill(
-                        label: tr('bible_module.theme_${t.name}'),
-                        selected: _settings.theme == t,
-                        onTap: () => _settings.setTheme(t),
-                      ),
-                  ],
-                ),
-                if (_hasAudio) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      Icons.download_for_offline_outlined,
-                      color: HomeV2.iconAccent(ctx),
-                    ),
-                    title: Text(tr('bible_module.offline_audio_open')),
-                    subtitle: Text(_book(_current.$1)?.name ?? _current.$1),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _openOfflineAudio(_t, _current.$1);
-                    },
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
+                title: Text(tr('bible_module.offline_audio_open')),
+                subtitle: Text(_book(_current.$1)?.name ?? _current.$1),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openOfflineAudio(_t, _current.$1);
+                },
+              ),
+            ]
+          : null,
     );
   }
 
