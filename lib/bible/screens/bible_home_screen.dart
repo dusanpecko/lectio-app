@@ -3,6 +3,7 @@ import '../bible_audio_queue.dart';
 import '../widgets/bible_now_playing_card.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../shared/app_spacing.dart';
 import '../../widgets/home_v2/home_v2_tokens.dart';
@@ -411,7 +412,9 @@ typedef _ContinueRow = ({BiblePlace place, String title, Duration? pausedAt});
 
 /// „Pokračovať v čítaní“ — jedna karta, riadok na knihu (najnovšia hore,
 /// výraznejšia). Riadok potiahnutím do strany odstránite.
-class _ContinueCard extends StatelessWidget {
+/// Zbalená (predvolene) ukazuje len najnovšiu knihu; ťuknutím na hlavičku
+/// sa rozbalí zvyšok (Dušan 8. 12.). Stav sa pamätá.
+class _ContinueCard extends StatefulWidget {
   final List<_ContinueRow> rows;
   final void Function(BiblePlace) onOpen;
   final void Function(BiblePlace) onRemove;
@@ -422,49 +425,104 @@ class _ContinueCard extends StatelessWidget {
   });
 
   @override
+  State<_ContinueCard> createState() => _ContinueCardState();
+}
+
+class _ContinueCardState extends State<_ContinueCard> {
+  static const _kExpanded = 'bible.recent_expanded';
+  bool _expanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      final v = p.getBool(_kExpanded) ?? false;
+      if (mounted && v != _expanded) setState(() => _expanded = v);
+    });
+  }
+
+  void _toggle() {
+    setState(() => _expanded = !_expanded);
+    SharedPreferences.getInstance().then(
+      (p) => p.setBool(_kExpanded, _expanded),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final rows = widget.rows;
     final accent = HomeV2.iconAccent(context);
+    final muted = HomeV2.textMuted(context);
+    final more = rows.length - 1;
+    final visible = _expanded ? rows.length : 1;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Material(
         color: HomeV2.card(context),
         borderRadius: BorderRadius.circular(HomeV2.radiusSm),
         clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                AppSpacing.xs,
-              ),
-              child: Text(
-                tr('bible_module.continue'),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: HomeV2.textMuted(context),
+        child: AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                onTap: more > 0 ? _toggle : null,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.xs,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr('bible_module.continue'),
+                          style: TextStyle(fontSize: 12, color: muted),
+                        ),
+                      ),
+                      if (more > 0) ...[
+                        if (!_expanded)
+                          Text(
+                            '+$more',
+                            style: TextStyle(fontSize: 12, color: muted),
+                          ),
+                        AnimatedRotation(
+                          turns: _expanded ? 0.5 : 0,
+                          duration: const Duration(milliseconds: 220),
+                          child: Icon(
+                            Icons.expand_more_rounded,
+                            size: 20,
+                            color: muted,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            for (var i = 0; i < rows.length; i++) ...[
-              if (i == 1)
-                Divider(
-                  height: 1,
-                  indent: AppSpacing.lg,
-                  endIndent: AppSpacing.lg,
-                  color: HomeV2.textMuted(context).withValues(alpha: 0.2),
+              for (var i = 0; i < visible; i++) ...[
+                if (i == 1)
+                  Divider(
+                    height: 1,
+                    indent: AppSpacing.lg,
+                    endIndent: AppSpacing.lg,
+                    color: muted.withValues(alpha: 0.2),
+                  ),
+                Dismissible(
+                  key: ValueKey('recent_${rows[i].place.book}'),
+                  onDismissed: (_) => widget.onRemove(rows[i].place),
+                  background: Container(color: accent.withValues(alpha: 0.08)),
+                  child: _row(context, rows[i], first: i == 0, accent: accent),
                 ),
-              Dismissible(
-                key: ValueKey('recent_${rows[i].place.book}'),
-                onDismissed: (_) => onRemove(rows[i].place),
-                background: Container(color: accent.withValues(alpha: 0.08)),
-                child: _row(context, rows[i], first: i == 0, accent: accent),
-              ),
+              ],
+              const SizedBox(height: AppSpacing.xs),
             ],
-            const SizedBox(height: AppSpacing.xs),
-          ],
+          ),
         ),
       ),
     );
@@ -478,7 +536,7 @@ class _ContinueCard extends StatelessWidget {
   }) {
     final box = first ? 42.0 : 32.0;
     return InkWell(
-      onTap: () => onOpen(r.place),
+      onTap: () => widget.onOpen(r.place),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           AppSpacing.lg,
