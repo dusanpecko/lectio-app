@@ -44,7 +44,7 @@ class OnboardingUpdateScreen extends StatefulWidget {
 }
 
 class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
-  // Novinky AKTUÁLNEJ verzie (v11.3.1 — december 2026)
+  // Novinky AKTUÁLNEJ verzie (v11.4 — december 2026, pôvodne 11.3.1)
   // — pri ďalšom update uprav (staré presuň pod oddeľovač do
   // [_featuresPrev], alebo ich vymeň úplne). Nezabudni zvýšiť
   // `kCurrentOnboardingVersion` v shared/onboarding_version.dart, inak sa obrazovka nikomu neukáže.

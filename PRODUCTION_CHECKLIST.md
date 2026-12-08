@@ -1,7 +1,7 @@
 # 📋 Production Checklist & Roadmap — Lectio Divina
 
 > Zostávajúce úlohy pre mobil (Flutter) + backend (Next.js). **Hotový stav appky** → [`PROJECT_AUDIT.md`](PROJECT_AUDIT.md).
-> Vonku: **v11.3.0+6000013** (Vianoce: Biblia, vydaná 30. 11.) · ďalšia: **11.3.1** · Aktualizované: **30. novembra 2026**
+> Vonku: **v11.3.0+6000013** (Vianoce: Biblia, vydaná 30. 11.) · ďalšia: **11.4.0** (pôvodne 11.3.1, 8. 12. premenované — veľa nových funkcií) · Aktualizované: **8. decembra 2026**
 > Podrobná história hotových bodov (návrhy, príčiny chýb, poznámky k vydaniam) je v gite — posledná dlhá verzia súboru: commit `09f5520`.
 
 **Legenda:** `[ ]` = treba urobiť · ⚠️ = blokované / na overenie · ⏸️ = on-hold
@@ -67,7 +67,7 @@ Verzia **11.2.4** sa zamerala na frekvenciu používania: povolenie notifikáci�
 - [x] **Overenie e-mailu pri registrácii** ✉️ — **zapnúť „Confirm email“ v Supabase až keď je 11.3 v oboch obchodoch** (Dušan 27. 11.). Hotové 27. 11.: Brevo SMTP v Supabase (Dušan), web `api/auth/register` → `auth.signUp` + `lang` + duplicity cez `users` (backend `260eb9e`), stránka `/[lang]/auth/confirmed`, web login → preložená správa + resend; appka (`798a77f`) posiela `lang` + `emailRedirectTo`, nepotvrdený e-mail už nehlási „zlé heslo“ a pošle nový odkaz. Šablóna `backend/docs/email-templates/confirm-signup.html` (sk/cz/en/es/fr, bez jazyka sk+en). _Pri zapnutí: (a) vložiť šablónu + predmet do Auth → Templates → Confirm signup, (b) Redirect URLs `https://www.lectio.one/**`, (c) Rate limit e-mailov ~100/h, (d) Save, (e) test: registrácia web SK + appka, prihlásenie pred potvrdením → nový odkaz. Staršie appky (11.2.0–11.2.6) majú dialóg „potvrďte e-mail“, ale pri prihlásení pred potvrdením ukážu „zlé údaje“ a e-mail dostanú sk+en._ **Hotové (Dušan potvrdil 30. 11.).**
 - [x] **Uvítací e-mail po registrácii** 👋 — nasadené 27. 11. (backend `00c5ef5`): cron `/api/cron/welcome-email` každých 10 min, 30 min – 3 dni po registrácii, len potvrdený e-mail; jazyk `user_metadata.lang` → `app_devices.lang` → en; šablóna `welcome` v Obchod → E-mailové šablóny (sk/cz/en/es/fr); existujúci používatelia označení (nedostanú). Apple Private Relay: `lectio.one`, `info@`, `noreply@` zaregistrované v Apple Developer (SPF ok). _Po vydaní 11.3 doplniť Bibliu do SK textu._ **Biblia doplnená (30. 11.).**
 
-### v11.3.1
+### v11.4.0 — december 2026 _(pôvodne 11.3.1)_
 
 - [ ] **Sépiový režim v celej appke** 📜 — (8. 12., presunuté z 11.4) Nastavenia → Téma: Systémová / Svetlá / **Sépia** / Tmavá (`AppAppearance`, uložené `themeMode=sepia`). `AppTheme.sepia` = svetlá téma na papieri (`#F4ECD8`, karty `#FBF6EA`, text `#433422`), tlačidlá a lišta ostávajú fialové; tokeny `HomeV2.background/card/textDark/textMuted` + `AppColors.isSepia` (ThemeExtension `AppPaper`). Biblia v režime „Podľa appky“ preberá `BiblePalette.sepia`; v čítačke Biblie aj samostatná voľba Sépia (Podľa appky / Svetlý / Sépia / Nočný). Dušan 8. 12.: sépia funguje. Opravený súbeh dvoch načítaní v `ThemeProvider`. Test `test/sepia_theme_test.dart`; simulátor: domovská obrazovka OK. _Overiť: lectio, Biblia, modlitby, nastavenia, dialógy a spodné panely; obrazovky s natvrdo bielymi kartami (onboarding)._ **Zmena 8. 12. (Dušan):** samostatný režim Biblie (Podľa appky / Svetlý / Sépia / Nočný) zrušený — Biblia sa riadi len témou appky; starý uložený `bible.theme` sa pri štarte zmaže. V okne nastavení Biblie ostala veľkosť a druh písma.
 - [x] **Prosby o modlitbu viditeľné aj pre neprihlásených** 🙏 — (30. 11.) `intentions_list_screen` načíta schválené verejné prosby aj bez prihlásenia; „Pridať“ a „Modlil som sa“ ponúknu prihlásenie (`intention_login_message` SK/EN/ES/FR). DB: `20261130_intentions_anon_read.sql` (anon SELECT len `is_public && approved` + ich `intention_prayers`) — **spustené v prod 30. 11.**, kód v appke čaká na build 11.3.1.
@@ -98,7 +98,7 @@ Verzia **11.2.4** sa zamerala na frekvenciu používania: povolenie notifikáci�
 - [x] **Potulky: obrazovka nad ukážkou sa otvorí na šírku** 🐪 — z code review 29. 11.: ukážka zamyká appku na ležato a výšku vracia len pri vlastnom zatvorení; push/deep link/widget otvorí lectio na šírku. Oprava: RouteObserver (didPushNext → portrait, didPopNext → landscape). — (7. 12.) `OrientationRouteObserver` v `navigatorObservers`: orientácia podľa vrchnej `PageRoute` (`/potulky/...` ležato, inak výška; dialógy nemenia). Test `orientation_route_test.dart`. _Overiť: Potulky → push s lectiom → lectio na výšku._ **Zmena 7. 12. (Dušan):** Potulky celé na výšku, na šírku LEN video na celú obrazovku (`/potulky/video`); deň si už sám nezamyká ležato. _Overiť: otvoriť deň → na výšku, pustiť video → na šírku, zavrieť video → späť na výšku._ **Overené 8. 12. (Dušan).**
 - [x] **iOS widget Actio — väčšia veľkosť** 📱 — podnet Ivan Pôbiš (29. 11.): vidieť čo najviac textu Actio → pridať `.systemLarge` (prípadne `.systemExtraLarge` na iPade) do `supportedFamilies` + layout, ktorý využije výšku. — (7. 12.) `.systemLarge` + `.systemExtraLarge` (iPad); vo veľkom väčšie písmo (title3), 14/16 riadkov, malý/stredný bez zmeny. _Overiť: pridať veľký widget na iPhone._
 
-### v11.4 — január 2027 _(pôvodne 11.3)_
+### v11.5 — január 2027 _(pôvodne 11.3, potom 11.4)_
 
 - [ ] **Audit mobilu 29. 11. — fáza kvality** (`docs/AUDIT_MOBILE_2026-12-08.md`): **F05** Supabase session do secure storage s migráciou (spolu so secure storage 11); **F12** škálovanie písma v navigácii; **F13** kontrast (`#718096` na bielej, akcent v tmavom režime); **F14** sémantika audio ovládania + 48 dp; **F16** regresné testy rizikových tokov (zoznam v audite kap. 7); **F19** veľké obrazovky, nepoužívaný `bootstrap.dart`, README; **hlásenie pádov** (Crashlytics/Sentry — dnes žiadne). **F15** texty o súkromí (február 2026) nesedia s dátovými tokmi (FCM väzba na účet, app_activity, tvorcovia, /confession v Umami) — Dušan, návrh textu pripraví Claude.
 
@@ -141,7 +141,7 @@ Verzia **11.2.4** sa zamerala na frekvenciu používania: povolenie notifikáci�
 - [ ] **Refactoring** — `profile_screen` (2901 r.) rozdeliť; `background_audio_manager` odviazať z `bootstrap.dart`.
 - [ ] **Spoveď — prepínač biometrie** (dnes sa dá zapnúť len pri prvom nastavení PIN-u a vypnúť vôbec).
 
-### v11.4 / v11.5 — december 2026 – január 2027
+### v11.5 / v11.6 — január 2027
 _(zatiaľ prázdne; pt-BR presunuté do v12.0)_
 
 ### v12.0 🎓 — júl 2027
