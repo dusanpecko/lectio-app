@@ -1,6 +1,7 @@
 /// Formátovanie biblickej súradnice pre zobrazenie:
 ///  1) lokalizácia skratky evanjelia (dáta sú v SK: Mt/Mk/Lk/Jn),
-///  2) normalizácia medzier → vždy „Mt 4, 4-5".
+///  2) normalizácia medzier → „Mt 4, 4-5" (EN „Mt 4:4-5").
+/// Rovnaké pravidlá má backend: src/lib/scripture-reference.ts.
 ///
 /// Knihy, pre ktoré nemáme mapovanie, ostávajú nezmenené (len normalizácia).
 class ScriptureReference {
@@ -51,6 +52,10 @@ class ScriptureReference {
     // Normalizuj zvyšok: zlúč medzery + medzera po čiarke.
     rest = rest.replaceAll(RegExp(r'\s+'), ' ').trim();
     rest = rest.replaceAll(RegExp(r',\s*'), ', ');
+    // Angličtina (USCCB/NABRE): kapitola a verš dvojbodkou — „Mk 3:22-30“.
+    if (loc == 'en') {
+      rest = rest.replaceFirstMapped(RegExp(r'^(\d+), '), (m) => '${m[1]}:');
+    }
 
     final book = '$ordinal$localized';
     return rest.isEmpty ? book : '$book $rest';
