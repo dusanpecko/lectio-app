@@ -1072,6 +1072,8 @@
       "system_desc": "Automatically follow device settings",
       "light": "Light",
       "light_desc": "Light mode always active",
+      "sepia": "Sepia",
+      "sepia_desc": "Warm paper tones, easy on the eyes for long reading",
       "dark": "Dark",
       "dark_desc": "Dark mode always active"
     },

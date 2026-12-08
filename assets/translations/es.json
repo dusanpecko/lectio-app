@@ -1072,6 +1072,8 @@
       "system_desc": "Sigue automáticamente la configuración del dispositivo",
       "light": "Claro",
       "light_desc": "Modo claro siempre activo",
+      "sepia": "Sepia",
+      "sepia_desc": "Tonos cálidos de papel, agradables para leer largo rato",
       "dark": "Oscuro",
       "dark_desc": "Modo oscuro siempre activo"
     },

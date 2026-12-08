@@ -3,8 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../shared/app_colors.dart';
 
-// Sépia vypnutá do 11.4 — príde naraz pre celú appku (Dušan 27. 11.);
-// uložená „sepia“ sa pri načítaní zmení na „podľa appky“.
+// Sépia je od 11.3.1 téma celej appky (Nastavenia → Téma). Čítačka ju
+// preberá cez „Podľa appky“; uložená „sepia“ sa pri načítaní zmení na „podľa appky“.
 enum BibleReaderTheme { system, light, night }
 
 /// Farby čítačky podľa zvoleného režimu.
@@ -122,8 +122,9 @@ class BibleReaderSettings extends ChangeNotifier {
       case BibleReaderTheme.night:
         return BiblePalette.night;
       case BibleReaderTheme.system:
-        return AppColors.isDark(context)
-            ? BiblePalette.night
+        if (AppColors.isDark(context)) return BiblePalette.night;
+        return AppColors.isSepia(context)
+            ? BiblePalette.sepia
             : BiblePalette.light;
     }
   }

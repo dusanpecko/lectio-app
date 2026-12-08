@@ -1,5 +1,20 @@
 import 'package:flutter/material.dart';
 
+/// Príznak sépiovej (papierovej) témy — svetlá téma s teplými farbami.
+/// Sépia je svetlá (brightness light), preto ju nerozlíši `isDark`;
+/// tokeny sa pýtajú cez [AppColors.isSepia].
+class AppPaper extends ThemeExtension<AppPaper> {
+  final bool sepia;
+  const AppPaper({required this.sepia});
+
+  @override
+  AppPaper copyWith({bool? sepia}) => AppPaper(sepia: sepia ?? this.sepia);
+
+  @override
+  AppPaper lerp(ThemeExtension<AppPaper>? other, double t) =>
+      other is AppPaper && t >= 0.5 ? other : this;
+}
+
 class AppColors {
   // ---- Svetlý režim ----
   static const Color primary = Color(0xFF4A5085); // DeepPurple
@@ -87,6 +102,14 @@ class AppColors {
   /// Červená pre urgentné/živé akcie (tmavý režim)
   static const Color darkLiveRed = Color(0xFFEF5350);
 
+  // ---- Sépia (11.3.1, rovnaké tóny ako sépia čítačky Biblie) ----
+  static const Color sepiaBackground = Color(0xFFF4ECD8);
+  static const Color sepiaCard = Color(0xFFFBF6EA);
+  static const Color sepiaCardTitle = Color(0xFF433422);
+  static const Color sepiaCardSubtitle = Color(0xFF6E5E4A);
+  static const Color sepiaDivider = Color(0xFFD9CBB0);
+  static const Color sepiaShadow = Color(0xFF8A5A2B);
+
   // ---- Alias pre kompatibilitu ----
   static const Color kAccentColor = accent;
   static const Color scaffoldBackground = background;
@@ -100,12 +123,16 @@ class AppColors {
   static Color adaptiveCardTitle(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
       ? darkCardTitle
+      : isSepia(context)
+      ? sepiaCardTitle
       : cardTitle;
 
   /// Sekundárny popisný text (adaptive)
   static Color adaptiveCardSubtitle(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
       ? darkCardSubtitle
+      : isSepia(context)
+      ? sepiaCardSubtitle
       : cardSubtitle;
 
   /// Primary light pre gradienty (adaptive)
@@ -133,4 +160,8 @@ class AppColors {
   /// Je tmavý režim?
   static bool isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
+
+  /// Je zapnutá sépiová téma? (vždy svetlá)
+  static bool isSepia(BuildContext context) =>
+      Theme.of(context).extension<AppPaper>()?.sepia ?? false;
 }

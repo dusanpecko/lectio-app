@@ -87,6 +87,32 @@ class AppTheme {
     dividerColor: AppColors.divider,
   );
 
+  /// Sépia = svetlá téma na teplom „papieri“ (11.3.1). Tlačidlá a lišta
+  /// ostávajú v brandovej fialovej, mení sa pozadie, karty a text.
+  static final ThemeData sepia = light.copyWith(
+    colorScheme: light.colorScheme.copyWith(
+      surface: AppColors.sepiaBackground,
+      onSurface: AppColors.sepiaCardTitle,
+      surfaceContainerHighest: AppColors.sepiaCard,
+    ),
+    scaffoldBackgroundColor: AppColors.sepiaBackground,
+    canvasColor: AppColors.sepiaBackground,
+    cardTheme: light.cardTheme.copyWith(
+      color: AppColors.sepiaCard,
+      shadowColor: AppColors.sepiaShadow.withValues(alpha: 0.10),
+    ),
+    dialogTheme: const DialogThemeData(backgroundColor: AppColors.sepiaCard),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: AppColors.sepiaCard,
+      modalBackgroundColor: AppColors.sepiaCard,
+    ),
+    inputDecorationTheme: light.inputDecorationTheme.copyWith(
+      fillColor: AppColors.sepiaCard,
+    ),
+    dividerColor: AppColors.sepiaDivider,
+    extensions: const [AppPaper(sepia: true)],
+  );
+
   static final ThemeData dark = ThemeData(
     brightness: Brightness.dark,
     colorScheme: ColorScheme(

@@ -245,8 +245,9 @@ class MyApp extends StatelessWidget {
     final themeProvider = context.watch<ThemeProvider>();
 
     // Aplikuj font nastavenia na témy
-    final lightTheme = AppTheme.light.copyWith(
-      textTheme: themeProvider.applyFontSettings(AppTheme.light.textTheme),
+    final baseLight = themeProvider.isSepia ? AppTheme.sepia : AppTheme.light;
+    final lightTheme = baseLight.copyWith(
+      textTheme: themeProvider.applyFontSettings(baseLight.textTheme),
     );
 
     final darkTheme = AppTheme.dark.copyWith(

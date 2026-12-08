@@ -193,10 +193,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _saveBibleSelection(value);
   }
 
-  Future<void> _onThemeModeChanged(ThemeMode? mode) async {
-    if (mode == null) return;
+  Future<void> _onAppearanceChanged(AppAppearance? a) async {
+    if (a == null) return;
     final themeProvider = context.read<ThemeProvider>();
-    await themeProvider.setThemeMode(mode);
+    await themeProvider.setAppearance(a);
   }
 
   Future<void> _onFontFamilyChanged(String? family) async {
@@ -511,8 +511,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // ── Téma ────────────────────────────────────────────────────────────────────
   Widget _buildThemeCard(ThemeProvider themeProvider) {
-    Widget tile(IconData icon, String title, String desc, ThemeMode value) {
-      return RadioListTile<ThemeMode>(
+    Widget tile(IconData icon, String title, String desc, AppAppearance value) {
+      return RadioListTile<AppAppearance>(
         contentPadding: EdgeInsets.zero,
         activeColor: HomeV2.primary,
         title: Row(
@@ -545,28 +545,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
             tr('settings_screen.theme.title'),
           ),
           const SizedBox(height: AppSpacing.sm),
-          RadioGroup<ThemeMode>(
-            groupValue: themeProvider.themeMode,
-            onChanged: (value) => _onThemeModeChanged(value),
+          RadioGroup<AppAppearance>(
+            groupValue: themeProvider.appearance,
+            onChanged: (value) => _onAppearanceChanged(value),
             child: Column(
               children: [
                 tile(
                   Icons.phone_android_rounded,
                   tr('settings_screen.theme.system'),
                   tr('settings_screen.theme.system_desc'),
-                  ThemeMode.system,
+                  AppAppearance.system,
                 ),
                 tile(
                   Icons.light_mode_rounded,
                   tr('settings_screen.theme.light'),
                   tr('settings_screen.theme.light_desc'),
-                  ThemeMode.light,
+                  AppAppearance.light,
+                ),
+                tile(
+                  Icons.auto_stories_rounded,
+                  tr('settings_screen.theme.sepia'),
+                  tr('settings_screen.theme.sepia_desc'),
+                  AppAppearance.sepia,
                 ),
                 tile(
                   Icons.dark_mode_rounded,
                   tr('settings_screen.theme.dark'),
                   tr('settings_screen.theme.dark_desc'),
-                  ThemeMode.dark,
+                  AppAppearance.dark,
                 ),
               ],
             ),

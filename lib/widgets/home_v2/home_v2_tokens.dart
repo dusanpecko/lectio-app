@@ -24,12 +24,21 @@ class HomeV2 {
   static const Color _lightCard = Colors.white;
 
   /// Pozadie obrazovky (adaptívne light/dark).
-  static Color background(BuildContext c) =>
-      AppColors.isDark(c) ? AppColors.darkBackground : _lightBackground;
+  static Color background(BuildContext c) => AppColors.isDark(c)
+      ? AppColors.darkBackground
+      : AppColors.isSepia(c)
+      ? AppColors.sepiaBackground
+      : _lightBackground;
 
   /// Pozadie kariet (adaptívne light/dark).
-  static Color card(BuildContext c) =>
-      AppColors.isDark(c) ? AppColors.darkCard : _lightCard;
+  static Color card(BuildContext c) => AppColors.isDark(c)
+      ? AppColors.darkCard
+      : AppColors.isSepia(c)
+      ? AppColors.sepiaCard
+      : _lightCard;
+
+  /// Sépiová (papierová) téma?
+  static bool isSepia(BuildContext c) => AppColors.isSepia(c);
 
   /// Hlavný (tmavý) text.
   static Color textDark(BuildContext c) => AppColors.adaptiveCardTitle(c);
@@ -54,7 +63,8 @@ class HomeV2 {
         BoxShadow(
           color: AppColors.isDark(c)
               ? Colors.black.withValues(alpha: 0.30)
-              : primary.withValues(alpha: 0.08),
+              : (AppColors.isSepia(c) ? AppColors.sepiaShadow : primary)
+                  .withValues(alpha: 0.08),
           blurRadius: 30,
           offset: const Offset(0, 12),
         ),
@@ -64,7 +74,8 @@ class HomeV2 {
         BoxShadow(
           color: AppColors.isDark(c)
               ? Colors.black.withValues(alpha: 0.25)
-              : primary.withValues(alpha: 0.06),
+              : (AppColors.isSepia(c) ? AppColors.sepiaShadow : primary)
+                  .withValues(alpha: 0.06),
           blurRadius: 18,
           offset: const Offset(0, 8),
         ),

@@ -1074,6 +1074,8 @@
       "system_desc": "Automaticky podľa nastavení zariadenia",
       "light": "Svetlá",
       "light_desc": "Svetlý režim vždy aktívny",
+      "sepia": "Sépia",
+      "sepia_desc": "Teplé papierové farby, príjemné na dlhé čítanie",
       "dark": "Tmavá",
       "dark_desc": "Tmavý režim vždy aktívny"
     },

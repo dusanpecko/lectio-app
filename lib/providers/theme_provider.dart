@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Vzhľad appky v Nastaveniach. Sépia je svetlá téma s papierovými farbami
+/// (11.3.1) — pre Material je to `ThemeMode.light` + `AppTheme.sepia`.
+enum AppAppearance { system, light, sepia, dark }
+
 /// Global Theme Provider pre správu témy, fontu a veľkosti písma
 ///
 /// Používa SharedPreferences pre perzistenciu nastavení.
@@ -10,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class ThemeProvider with ChangeNotifier {
   // Theme Mode
   ThemeMode _themeMode = ThemeMode.system;
+  bool _sepia = false;
 
   // Font Settings
   String _fontFamily = 'Default';
@@ -23,6 +28,21 @@ class ThemeProvider with ChangeNotifier {
 
   // Getters
   ThemeMode get themeMode => _themeMode;
+
+  /// Sépiová téma (vtedy je [themeMode] vždy light).
+  bool get isSepia => _sepia;
+
+  AppAppearance get appearance {
+    if (_sepia) return AppAppearance.sepia;
+    switch (_themeMode) {
+      case ThemeMode.light:
+        return AppAppearance.light;
+      case ThemeMode.dark:
+        return AppAppearance.dark;
+      case ThemeMode.system:
+        return AppAppearance.system;
+    }
+  }
   String get fontFamily => _fontFamily;
   double get fontSize => _fontSize;
   String get languageCode => _languageCode;
@@ -30,13 +50,15 @@ class ThemeProvider with ChangeNotifier {
 
   /// Konštruktor - načíta nastavenia pri inicializácii
   ThemeProvider() {
-    _loadSettings();
+    _loading = _loadSettings();
   }
 
+  /// Jedno načítanie pre konštruktor aj [initialize] — dve súbežné by sa
+  /// mohli dobehnúť v opačnom poradí a prepísať práve zmenenú tému.
+  late final Future<void> _loading;
+
   /// Inicializuje provider a načíta uložené nastavenia
-  Future<void> initialize() async {
-    await _loadSettings();
-  }
+  Future<void> initialize() => _loading;
 
   /// Načíta nastavenia z SharedPreferences
   Future<void> _loadSettings() async {
@@ -44,6 +66,7 @@ class ThemeProvider with ChangeNotifier {
 
     // Theme Mode
     final themeModeString = prefs.getString('themeMode') ?? 'system';
+    _sepia = themeModeString == 'sepia';
     _themeMode = _themeModeFromString(themeModeString);
 
     // Font Family
@@ -63,6 +86,7 @@ class ThemeProvider with ChangeNotifier {
   ThemeMode _themeModeFromString(String mode) {
     switch (mode) {
       case 'light':
+      case 'sepia':
         return ThemeMode.light;
       case 'dark':
         return ThemeMode.dark;
@@ -85,13 +109,31 @@ class ThemeProvider with ChangeNotifier {
 
   /// Zmení theme mode a uloží do SharedPreferences
   Future<void> setThemeMode(ThemeMode mode) async {
-    if (_themeMode == mode) return;
+    if (_themeMode == mode && !_sepia) return;
 
     _themeMode = mode;
+    _sepia = false;
     notifyListeners();
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('themeMode', _themeModeToString(mode));
+  }
+
+  /// Zmení vzhľad (vrátane sépie) a uloží ho.
+  Future<void> setAppearance(AppAppearance a) async {
+    if (appearance == a) return;
+    if (a != AppAppearance.sepia) {
+      return setThemeMode(switch (a) {
+        AppAppearance.light => ThemeMode.light,
+        AppAppearance.dark => ThemeMode.dark,
+        _ => ThemeMode.system,
+      });
+    }
+    _sepia = true;
+    _themeMode = ThemeMode.light;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('themeMode', 'sepia');
   }
 
   /// Zmení font family a uloží do SharedPreferences

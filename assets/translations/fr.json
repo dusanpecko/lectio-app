@@ -1072,6 +1072,8 @@
       "system_desc": "Suivre automatiquement les paramètres de l'appareil",
       "light": "Clair",
       "light_desc": "Mode clair toujours actif",
+      "sepia": "Sépia",
+      "sepia_desc": "Tons chauds de papier, agréables pour une longue lecture",
       "dark": "Sombre",
       "dark_desc": "Mode sombre toujours actif"
     },
