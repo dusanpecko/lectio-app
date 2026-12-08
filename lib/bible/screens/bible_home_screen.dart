@@ -412,8 +412,8 @@ typedef _ContinueRow = ({BiblePlace place, String title, Duration? pausedAt});
 
 /// „Pokračovať v čítaní“ — jedna karta, riadok na knihu (najnovšia hore,
 /// výraznejšia). Riadok potiahnutím do strany odstránite.
-/// Zbalená (predvolene) ukazuje len najnovšiu knihu; ťuknutím na hlavičku
-/// sa rozbalí zvyšok (Dušan 8. 12.). Stav sa pamätá.
+/// Zbalená (predvolene) ukazuje len hlavičku; ťuknutím sa rozbalí zoznam
+/// (Dušan 8. 12.: „celé by som to schoval“). Stav sa pamätá.
 class _ContinueCard extends StatefulWidget {
   final List<_ContinueRow> rows;
   final void Function(BiblePlace) onOpen;
@@ -453,8 +453,7 @@ class _ContinueCardState extends State<_ContinueCard> {
     final rows = widget.rows;
     final accent = HomeV2.iconAccent(context);
     final muted = HomeV2.textMuted(context);
-    final more = rows.length - 1;
-    final visible = _expanded ? rows.length : 1;
+    final visible = _expanded ? rows.length : 0;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Material(
@@ -469,44 +468,48 @@ class _ContinueCardState extends State<_ContinueCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               InkWell(
-                onTap: more > 0 ? _toggle : null,
+                onTap: _toggle,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.lg,
                     AppSpacing.md,
                     AppSpacing.md,
-                    AppSpacing.xs,
+                    AppSpacing.md,
                   ),
                   child: Row(
                     children: [
+                      Icon(Icons.history_rounded, size: 22, color: accent),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Text(
                           tr('bible_module.continue'),
-                          style: TextStyle(fontSize: 12, color: muted),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: HomeV2.textDark(context),
+                          ),
                         ),
                       ),
-                      if (more > 0) ...[
-                        if (!_expanded)
-                          Text(
-                            '+$more',
-                            style: TextStyle(fontSize: 12, color: muted),
-                          ),
-                        AnimatedRotation(
-                          turns: _expanded ? 0.5 : 0,
-                          duration: const Duration(milliseconds: 220),
-                          child: Icon(
-                            Icons.expand_more_rounded,
-                            size: 20,
-                            color: muted,
-                          ),
+                      Text(
+                        '${rows.length}',
+                        style: TextStyle(fontSize: 13, color: muted),
+                      ),
+                      const SizedBox(width: 4),
+                      AnimatedRotation(
+                        turns: _expanded ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 220),
+                        child: Icon(
+                          Icons.expand_more_rounded,
+                          size: 22,
+                          color: muted,
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
               ),
               for (var i = 0; i < visible; i++) ...[
-                if (i == 1)
+                if (i <= 1)
                   Divider(
                     height: 1,
                     indent: AppSpacing.lg,
@@ -520,7 +523,7 @@ class _ContinueCardState extends State<_ContinueCard> {
                   child: _row(context, rows[i], first: i == 0, accent: accent),
                 ),
               ],
-              const SizedBox(height: AppSpacing.xs),
+              if (visible > 0) const SizedBox(height: AppSpacing.xs),
             ],
           ),
         ),
