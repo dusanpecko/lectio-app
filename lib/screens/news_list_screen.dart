@@ -72,7 +72,7 @@ class _NewsListScreenState extends State<NewsListScreen> {
       context,
       MaterialPageRoute(
         builder: (context) => NewsDetailScreen(newsData: article),
-        settings: const RouteSettings(name: '/news-detail'),
+        settings: RouteSettings(name: '/news/${article['id']}'),
       ),
     );
     if (result == true) fetchNews();

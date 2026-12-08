@@ -105,11 +105,18 @@ class LectioReaderScreen extends StatefulWidget {
   /// po zatvorení čítačky zosynchronizovať malý slide na rovnaký krok.
   final ValueChanged<int>? onIndexChanged;
 
+  /// Záložka (11.3.1, podnet Ivan Pôbiš 29. 11.): krok [index] do poznámky
+  /// dňa — rovnako ako záložka na obrazovke lectia. null = skrytá.
+  final bool Function(int index)? isSaved;
+  final Future<void> Function(int index)? onSaveWord;
+
   const LectioReaderScreen({
     super.key,
     required this.steps,
     this.initialIndex = 0,
     this.onIndexChanged,
+    this.isSaved,
+    this.onSaveWord,
   });
 
   @override
@@ -158,6 +165,8 @@ class _LectioReaderScreenState extends State<LectioReaderScreen> {
                 ),
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
+              // Symetria k dvom ikonám vpravo (záložka + vlajočka).
+              if (widget.onSaveWord != null) const SizedBox(width: 48),
               Expanded(
                 child: Text(
                   '${_index + 1} / ${_steps.length}',
@@ -170,6 +179,20 @@ class _LectioReaderScreenState extends State<LectioReaderScreen> {
                 ),
               ),
               // Nahlásiť chybu v aktuálnom kroku (inak prázdne miesto pre symetriu)
+              if (widget.onSaveWord != null)
+                IconButton(
+                  tooltip: 'lectio_save.button'.tr(),
+                  icon: Icon(
+                    (widget.isSaved?.call(_index) ?? false)
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                    color: HomeV2.iconAccent(context),
+                  ),
+                  onPressed: () async {
+                    await widget.onSaveWord!(_index);
+                    if (mounted) setState(() {});
+                  },
+                ),
               if (_steps[_index].onReport != null)
                 IconButton(
                   tooltip: 'error_report.tooltip'.tr(),

@@ -60,7 +60,7 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>This app uses local network to communicate with development tools and debugging services.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Lectio Divina potrebuje prístup k fotogalérii pre výber profilovej fotky.</string>
+	<string>Lectio Divina potrebuje prístup k fotogalérii pre výber profilovej fotky a pozadia obrázka na zdieľanie.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

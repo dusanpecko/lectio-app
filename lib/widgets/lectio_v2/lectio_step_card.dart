@@ -51,6 +51,9 @@ class LectioStepCard extends StatelessWidget {
   /// „Otvoriť v Biblii“ pri súradnici (len SK, 11.3) — null = skryté.
   final VoidCallback? onOpenBible;
 
+  /// Zdieľať krok ako obrázok (11.3.1, prosba + actio) — null = skryté.
+  final VoidCallback? onShareImage;
+
   const LectioStepCard({
     super.key,
     required this.stepKey,
@@ -71,6 +74,7 @@ class LectioStepCard extends StatelessWidget {
     this.onExpand,
     this.onReport,
     this.onOpenBible,
+    this.onShareImage,
   });
 
   bool get _canAdmin =>
@@ -87,6 +91,7 @@ class LectioStepCard extends StatelessWidget {
       if (onReport != null) ReportButton(onTap: onReport!),
       if (onExpand != null) ExpandButton(onTap: onExpand!),
       _CopyButton(text: text),
+      if (onShareImage != null) ShareImageButton(onTap: onShareImage!),
       if (audioUrl != null && audioUrl!.isNotEmpty)
         StepPlayButton(
           stepKey: stepKey,
@@ -315,6 +320,42 @@ class ReportButton extends StatelessWidget {
                 boxShadow: HomeV2.softShadowSm(context),
               ),
               child: Icon(Icons.flag_outlined, color: accent, size: 18),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Okrúhle tlačidlo „Zdieľať ako obrázok“ (11.3.1).
+class ShareImageButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const ShareImageButton({super.key, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = HomeV2.iconAccent(context);
+    return Tooltip(
+      message: 'share_image.title'.tr(),
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap();
+        },
+        child: SizedBox(
+          width: 46,
+          height: 46,
+          child: Center(
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: actionCircleColor(context, accent),
+                boxShadow: HomeV2.softShadowSm(context),
+              ),
+              child: Icon(Icons.ios_share_rounded, color: accent, size: 18),
             ),
           ),
         ),

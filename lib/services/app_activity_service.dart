@@ -11,6 +11,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../utils/foreground_gate.dart';
+
 /// Meranie retencie (11.2.4): raz za lokálny deň pošle backendu stabilné
 /// anonymné ID zariadenia → DAU/WAU/MAU a kohorty D1/D7/D30 v admine.
 ///
@@ -45,16 +47,23 @@ class AppActivityService {
   static const _kUsage = 'app_usage_v1';
   static const _kUsageLastFlush = 'app_usage_last_flush_ms';
   static const _usageKeepDays = 7;
-  static const _usageFlushEvery = Duration(minutes: 10);
+  /// 11.3.1: z 10 na 2 min — po prvom odoslaní dňa sa ďalší čas (napr.
+  /// počúvanie hneď po čítaní) inak dostal na server až o hodiny/deň neskôr.
+  static const _usageFlushEvery = Duration(minutes: 2);
   /// Strop jedného pobytu v popredí — lectio drží obrazovku zapnutú
   /// (wakelock), telefón položený na stole by inak nafúkol čas.
   static const _maxForegroundSession = Duration(hours: 3);
 
   DateTime? _foregroundSince;
 
+  /// Čítanie lectia (11.3.1): obrazovka lectia je otvorená a appka v popredí.
+  bool _lectioVisible = false;
+  DateTime? _lectioSince;
+
   String? _appLanguage;
   bool _inFlight = false;
   bool _authHooked = false;
+  bool _waitingForForeground = false;
 
   /// Po prihlásení zopakuj dnešné hlásenie (anonymné → s účtom). Volať raz.
   void hookAuthChanges() {
@@ -79,10 +88,33 @@ class AppActivityService {
     final state = SchedulerBinding.instance.lifecycleState;
     if (state != null && state != AppLifecycleState.resumed) return;
     _foregroundSince ??= DateTime.now();
+    if (_lectioVisible) _lectioSince ??= DateTime.now();
+  }
+
+  /// Obrazovka lectia sa otvorila / zatvorila (volá LectioScreen).
+  /// Čas sa ráta len v popredí — zamknutý telefón s audiom je počúvanie,
+  /// nie čítanie.
+  void setLectioVisible(bool visible) {
+    _lectioVisible = visible;
+    if (visible) {
+      if (ForegroundGate.isForeground) _lectioSince ??= DateTime.now();
+    } else {
+      _closeLectioSegment();
+    }
+  }
+
+  void _closeLectioSegment() {
+    final since = _lectioSince;
+    _lectioSince = null;
+    if (since == null) return;
+    var spent = DateTime.now().difference(since);
+    if (spent > _maxForegroundSession) spent = _maxForegroundSession;
+    if (spent.inSeconds > 0) _addUsage(since, lectioView: spent.inSeconds);
   }
 
   /// Appka odišla do pozadia / zatvára sa → pripíše čas v popredí a pošle súčty.
   Future<void> onBackground() async {
+    _closeLectioSegment();
     final since = _foregroundSince;
     _foregroundSince = null;
     if (since != null) {
@@ -95,10 +127,15 @@ class AppActivityService {
     await flushUsage();
   }
 
-  /// Volá MediaPlayerBus počas prehrávania (aj na pozadí).
-  Future<void> addListenSeconds(int seconds) async {
+  /// Volá MediaPlayerBus počas prehrávania (aj na pozadí). [lectio] = audio
+  /// lectia (kroky, celé audio dňa, denný podcast) — ráta sa aj zvlášť.
+  Future<void> addListenSeconds(int seconds, {bool lectio = false}) async {
     if (seconds <= 0) return;
-    await _addUsage(DateTime.now(), listen: seconds);
+    await _addUsage(
+      DateTime.now(),
+      listen: seconds,
+      lectioListen: lectio ? seconds : 0,
+    );
   }
 
   static String _dayKey(DateTime d) =>
@@ -109,20 +146,39 @@ class AppActivityService {
       final raw = prefs.getString(_kUsage);
       if (raw == null) return {};
       return (jsonDecode(raw) as Map<String, dynamic>).map(
-        (k, v) => MapEntry(k, (v as List).map((e) => (e as num).toInt()).toList()),
+        (k, v) {
+          // [popredie, počúvanie, čítanie lectia, počúvanie lectia]; staré
+          // záznamy (11.2.5–11.3.0) majú len prvé dve.
+          final l = (v as List).map((e) => (e as num).toInt()).toList();
+          while (l.length < 4) {
+            l.add(0);
+          }
+          return MapEntry(k, l);
+        },
       );
     } catch (_) {
       return {};
     }
   }
 
-  Future<void> _addUsage(DateTime at, {int foreground = 0, int listen = 0}) async {
+  Future<void> _addUsage(
+    DateTime at, {
+    int foreground = 0,
+    int listen = 0,
+    int lectioView = 0,
+    int lectioListen = 0,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     // Čítanie a zápis bez await medzi nimi → súbežné volania sa neprepíšu.
     final usage = _readUsage(prefs);
     final key = _dayKey(at);
-    final cur = usage[key] ?? [0, 0];
-    usage[key] = [cur[0] + foreground, cur[1] + listen];
+    final cur = usage[key] ?? [0, 0, 0, 0];
+    usage[key] = [
+      cur[0] + foreground,
+      cur[1] + listen,
+      cur[2] + lectioView,
+      cur[3] + lectioListen,
+    ];
     final oldest = _dayKey(DateTime.now().subtract(const Duration(days: _usageKeepDays)));
     usage.removeWhere((k, _) => k.compareTo(oldest) < 0);
     await prefs.setString(_kUsage, jsonEncode(usage));
@@ -134,6 +190,8 @@ class AppActivityService {
             'day': e.key,
             'foreground_seconds': e.value[0],
             'listen_seconds': e.value[1],
+            'lectio_view_seconds': e.value[2],
+            'lectio_listen_seconds': e.value[3],
           })
       .toList();
 
@@ -142,7 +200,13 @@ class AppActivityService {
   Future<void> flushUsage({bool force = false}) async {
     final prefs = await SharedPreferences.getInstance();
     final last = prefs.getInt(_kUsageLastFlush) ?? 0;
+    // 11.3.1: prvý odchod do pozadia v danom dni sa posiela vždy (krátke
+    // otvorenia inak nemali zapísaný čas), potom max. raz za 10 min.
+    final firstToday =
+        _dayKey(DateTime.fromMillisecondsSinceEpoch(last)) !=
+        _dayKey(DateTime.now());
     if (!force &&
+        !firstToday &&
         DateTime.now().millisecondsSinceEpoch - last < _usageFlushEvery.inMilliseconds) {
       return;
     }
@@ -163,6 +227,17 @@ class AppActivityService {
   /// druhé volanie v ten istý lokálny deň nič neposiela — okrem [usageFlush]
   /// (odoslanie času v appke, volá [flushUsage]).
   Future<void> recordOpen({bool usageFlush = false}) async {
+    // 11.3.1: otvorenie len v popredí. Štart na pozadí (push na Androide)
+    // sa nerátal ako otvorenie → počkať na skutočné `resumed`.
+    final foreground = ForegroundGate.isForeground;
+    if (!usageFlush && !foreground) {
+      if (_waitingForForeground) return;
+      _waitingForForeground = true;
+      ForegroundGate.whenForeground(recordOpen).whenComplete(
+        () => _waitingForForeground = false,
+      );
+      return;
+    }
     if (_inFlight) return;
     _inFlight = true;
     try {
@@ -170,7 +245,8 @@ class AppActivityService {
       final now = DateTime.now();
       final today =
           '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-      if (prefs.getString(_kDaysCountLastDay) != today) {
+      // Počítadlo dní (výzva na hodnotenie) — len skutočné otvorenia.
+      if (foreground && prefs.getString(_kDaysCountLastDay) != today) {
         await prefs.setString(_kDaysCountLastDay, today);
         await prefs.setInt(_kDaysCount, (prefs.getInt(_kDaysCount) ?? 0) + 1);
       }
@@ -238,13 +314,18 @@ class AppActivityService {
               // ukazovateľ veku pri porovnaní retencie iOS/Android (23. 10.)
               'text_scale': PlatformDispatcher.instance.textScaleFactor,
               if (usage.isNotEmpty) 'usage': usage,
+              // 11.3.1: odoslanie súčtov z pozadia NIE JE otvorenie — server
+              // podľa `open: false` nezapíše deň (staršie verzie pole nemajú).
+              'open': foreground,
             }),
           )
           .timeout(const Duration(seconds: 12));
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        await prefs.setString(_kLastDay, today);
-        await prefs.setBool(_kLastDayAuthed, token != null);
+        if (foreground) {
+          await prefs.setString(_kLastDay, today);
+          await prefs.setBool(_kLastDayAuthed, token != null);
+        }
         if (usage.isNotEmpty) {
           await prefs.setInt(_kUsageLastFlush, DateTime.now().millisecondsSinceEpoch);
         }

@@ -28,6 +28,11 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
   bool _isDeleting = false;
   bool _hasChanges = false;
 
+  /// Audit F04: zápisy idú za sebou. [_editVersion] rastie s každou úpravou —
+  /// po uložení sa zmeny označia za uložené len ak medzitým nepribudla nová.
+  int _editVersion = 0;
+  Future<bool>? _inFlight;
+
   /// ID poznámky; pri novej sa doplní po prvom uložení (automatické ukladanie
   /// nesmie pri ďalšom uložení vložiť druhú poznámku).
   dynamic _noteId;
@@ -52,6 +57,7 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
   }
 
   void _onTextChanged() {
+    _editVersion++;
     if (!_hasChanges) {
       setState(() => _hasChanges = true);
     }
@@ -129,6 +135,30 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
   /// uloženie (návrat späť, dopísaný text) — obrazovka ostane otvorená.
   /// Vracia, či sa uloženie podarilo.
   Future<bool> saveNote({bool closeAfter = true}) async {
+    // Beží iné uloženie (napr. automatické po editore + gesto späť) — počkáme
+    // naň; nová poznámka by sa inak vložila dvakrát.
+    while (_inFlight != null) {
+      final ok = await _inFlight!;
+      if (!mounted) return ok;
+      if (ok && !_hasChanges) {
+        if (closeAfter) Navigator.pop(context, true);
+        return true;
+      }
+    }
+    final f = _saveOnce(closeAfter: closeAfter);
+    _inFlight = f;
+    return f;
+  }
+
+  Future<bool> _saveOnce({required bool closeAfter}) async {
+    try {
+      return await _writeNote(closeAfter: closeAfter);
+    } finally {
+      _inFlight = null;
+    }
+  }
+
+  Future<bool> _writeNote({required bool closeAfter}) async {
     setState(() => _isSaving = true);
     final userId = Supabase.instance.client.auth.currentUser?.id;
 
@@ -143,6 +173,7 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
       _titleCtrl.text = DateFormat('d.M.yyyy').format(DateTime.now());
     }
 
+    final version = _editVersion;
     final note = {
       'title': _titleCtrl.text.trim(),
       'content': _contentCtrl.text.trim(),
@@ -169,7 +200,8 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
             .eq('id', _noteId);
       }
 
-      if (mounted) setState(() => _hasChanges = false);
+      // Úprava počas zápisu ostáva neuložená (ďalšie uloženie ju zapíše).
+      if (mounted) setState(() => _hasChanges = _editVersion != version);
 
       if (mounted) {
         _showSnack(

@@ -13,6 +13,7 @@ import '../../services/shop_service.dart';
 import '../../services/supporter_discount_service.dart';
 import '../../shared/app_spacing.dart';
 import '../../widgets/home_v2/home_v2_tokens.dart';
+import '../../utils/app_logger.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
@@ -254,9 +255,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   /// Po návrate z Mollie (deep-link) — Mollie má jeden redirectUrl pre úspech aj
   /// zrušenie/zlyhanie, preto NEpredpokladáme úspech, ale overíme reálny stav.
+  ///
+  /// Overujeme VŽDY rozpracovanú objednávku [_orderId] (audit F07): odkaz
+  /// s ID inej (staršej zaplatenej) objednávky by inak ukázal úspech
+  /// a vyčistil aktuálny košík.
   void _handlePaymentReturn(Uri uri) {
-    final id = uri.queryParameters['order_id'] ?? _orderId;
-    _verifyPayment(id);
+    final linkId = uri.queryParameters['order_id'];
+    if (linkId != null && linkId != _orderId) {
+      appLogger.w('Návrat z platby pre inú objednávku — ignorujem');
+      return;
+    }
+    _verifyPayment(_orderId);
   }
 
   Future<void> _verifyPayment(String? orderId) async {
@@ -343,7 +352,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${'shop.checkout_error'.tr()}: $e'),
+            content: Text(
+              e is TimeoutException
+                  ? 'shop.checkout_timeout'.tr()
+                  : '${'shop.checkout_error'.tr()}: $e',
+            ),
             backgroundColor: const Color(0xFFC0392B),
             behavior: SnackBarBehavior.floating,
           ),

@@ -137,7 +137,10 @@ class MediaPlayerBus extends ChangeNotifier {
     if (language != null) _language = language;
     // Ak je audio stiahnuté offline, prehraj lokálny súbor.
     await AudioDownloadService.instance.initialize();
-    final localPath = AudioDownloadService.instance.getLocalPath(url);
+    // Lokálny súbor: stiahnutý cez AudioDownloadService (lectio), alebo
+    // priamo cesta (stiahnutá kniha Biblie, 11.3.1).
+    final localPath = AudioDownloadService.instance.getLocalPath(url) ??
+        (url.startsWith('/') ? url : (uri.scheme == 'file' ? uri.toFilePath() : null));
     // Zmenši artwork pre media notifikáciu (nenačítavaj plné rozlíšenie do
     // pamäte — Google Play upozornenie na loadArtBitmap).
     final sizedArt = AudioConstants.sizedArtwork(artUri);
@@ -149,15 +152,100 @@ class MediaPlayerBus extends ChangeNotifier {
     );
     // Offline súbor → lokálne; inak stream s diskovou cache (LockCaching) —
     // seek a opakované prehratie sú potom okamžité.
-    final AudioSource source = localPath != null
-        ? AudioSource.uri(Uri.file(localPath), tag: tag)
-        // ignore: experimental_member_use  (LockCaching je stabilný napriek @experimental)
-        : LockCachingAudioSource(Uri.parse(url), tag: tag);
+    _streamUri = localPath == null ? Uri.parse(url) : null;
+    _streamTag = tag;
+    _direct = false;
     // Výhradný slot natívneho playera (just_audio_background = 1 naraz).
     await AudioExclusive.acquire(_player);
-    await _player.setAudioSource(source);
+    if (localPath != null) {
+      await _player.setAudioSource(AudioSource.uri(Uri.file(localPath), tag: tag));
+    } else if (_proxyBroken) {
+      await _setDirect();
+    } else {
+      try {
+        // ignore: experimental_member_use  (LockCaching je stabilný napriek @experimental)
+        await _player.setAudioSource(LockCachingAudioSource(Uri.parse(url), tag: tag));
+      } catch (e) {
+        // Proxy just_audio (127.0.0.1) po dlhom pozadí na iPhone nežije.
+        appLogger.w('🎧 MediaPlayerBus: cache zdroj zlyhal ($e) → priamy stream');
+        _proxyBroken = true;
+        await _setDirect();
+      }
+    }
     notifyListeners();
   }
+
+  // ── Zaseknuté prehrávanie (iPhone 7. 12. 2026) ───────────────────────────
+  // Ráno lectio, po hodinách na pozadí Biblia: ikona ⏸, ale ticho, pomohol
+  // až reštart appky. LockCachingAudioSource ide cez lokálny HTTP proxy
+  // just_audio (127.0.0.1); iOS po dlhom uspatí zavrie jeho socket, proxy
+  // o tom nevie (`_running` ostane true) a prehrávač čaká na dáta navždy.
+  // Strážca: ak po play() do [_stallTimeout] nepribudne pozícia a stav je
+  // loading/buffering, prepne na priamy stream (bez proxy) od tej istej
+  // pozície. Proxy sa potom do reštartu appky nepoužíva.
+  static const _stallTimeout = Duration(seconds: 8);
+  bool _proxyBroken = false;
+  bool _direct = false;
+  Uri? _streamUri;
+  MediaItem? _streamTag;
+  int _watchGen = 0;
+
+  Future<void> _setDirect({Duration? at}) async {
+    final uri = _streamUri;
+    if (uri == null) return;
+    _direct = true;
+    await _player.setAudioSource(
+      AudioSource.uri(uri, tag: _streamTag),
+      initialPosition: at,
+    );
+  }
+
+  void _watchStall() {
+    if (_streamUri == null || _direct) return;
+    final gen = ++_watchGen;
+    final id = _currentId;
+    final from = _player.position;
+    Future<void>.delayed(_stallTimeout, () async {
+      if (gen != _watchGen || id != _currentId || _direct) return;
+      final st = _player.processingState;
+      if (!isStalledForTest(
+        playing: _player.playing,
+        state: st,
+        from: from,
+        now: _player.position,
+      )) {
+        return;
+      }
+      appLogger.w('🎧 MediaPlayerBus: zaseknuté ($st, ${_player.position}) → priamy stream $id');
+      UmamiAnalyticsService().trackEvent(
+        'audio_stall_recovered',
+        eventData: {'type': _contentType ?? '-'},
+      );
+      _proxyBroken = true;
+      try {
+        await _setDirect(at: from);
+        if (id == _currentId) {
+          unawaited(_player.play().catchError(
+            (Object e) => appLogger.e('❌ MediaPlayerBus: obnova po zaseknutí: $e'),
+          ));
+        }
+      } catch (e) {
+        appLogger.e('❌ MediaPlayerBus: priamy stream zlyhal: $e');
+      }
+    });
+  }
+
+  /// Pre testy: rozhodnutie strážcu bez prehrávača.
+  @visibleForTesting
+  static bool isStalledForTest({
+    required bool playing,
+    required ProcessingState state,
+    required Duration from,
+    required Duration now,
+  }) =>
+      playing &&
+      (state == ProcessingState.loading || state == ProcessingState.buffering) &&
+      now <= from + const Duration(milliseconds: 500);
 
   /// Spustí / pozastaví médium s daným [id]. Pri zmene [id] načíta nový zdroj.
   /// [contentType]/[contentId]/[language] sa použijú pre Umami eventy.
@@ -210,6 +298,7 @@ class MediaPlayerBus extends ChangeNotifier {
         // Pri prepnutí média počas hrania `playing` nezmení stav → relácia
         // by sa nezačala. Pred play() (jeho Future končí až pri zastavení).
         _beginSession();
+        _watchStall();
         await _player.play();
       }
     } catch (e) {
@@ -236,6 +325,7 @@ class MediaPlayerBus extends ChangeNotifier {
           await _player.seek(Duration.zero);
         }
         _beginSession();
+        _watchStall();
         unawaited(_player.play().catchError(
           (Object e) => appLogger.e('❌ MediaPlayerBus.togglePlayPause: $e'),
         ));
@@ -277,6 +367,7 @@ class MediaPlayerBus extends ChangeNotifier {
       await AudioExclusive.acquire(_player);
       _clearFinished();
       _beginSession();
+      _watchStall();
       // Bez await: Future z just_audio play() skončí až pri pauze/stope, takže
       // volajúci (fronta kapitol Biblie) by visel celé prehrávanie.
       unawaited(_player.play().catchError(
@@ -362,7 +453,10 @@ class MediaPlayerBus extends ChangeNotifier {
       return;
     }
     final seconds = now.difference(mark).inSeconds.clamp(0, 60);
-    AppActivityService.instance.addListenSeconds(seconds);
+    AppActivityService.instance.addListenSeconds(
+      seconds,
+      lectio: _contentType == 'lectio' || _contentType == 'podcast',
+    );
     _session?.listened += seconds;
   }
 
@@ -412,6 +506,15 @@ class MediaPlayerBus extends ChangeNotifier {
         'percent': ?percent,
       },
     );
+    // 11.3.1: koniec počúvania → hneď poslať denné súčty (aj pri zamknutom
+    // telefóne), inak by čas prišiel až pri ďalšom otvorení appky. Sekunda
+    // počkania, kým sa zapíše posledný úsek (_creditListening).
+    if (s.listened > 0) {
+      Future<void>.delayed(
+        const Duration(seconds: 1),
+        () => AppActivityService.instance.flushUsage(force: true),
+      );
+    }
   }
 
   /// Appka odchádza do pozadia: ak audio nehrá (pauza / dohrané), relácia

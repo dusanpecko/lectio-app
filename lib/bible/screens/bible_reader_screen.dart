@@ -6,10 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../screens/auth_screen.dart';
 import '../../screens/donation_screen.dart';
 import '../../screens/lectio_screen.dart';
+import '../../screens/note_detail_screen.dart';
 import '../../services/media_player_bus.dart';
 import '../../services/umami_analytics_service.dart';
 import '../../shared/app_spacing.dart';
@@ -24,8 +26,11 @@ import '../widgets/bible_book_picker.dart';
 import '../widgets/bible_pill.dart';
 import '../widgets/bible_pray_sheet.dart';
 import '../widgets/bible_translation_sheet.dart';
+import '../../services/error_report_service.dart';
+import '../../widgets/error_report_sheet.dart';
+import '../bible_audio_offline.dart';
+import '../widgets/bible_audio_offline_sheet.dart';
 import '../widgets/bible_verse_image.dart';
-
 
 /// Čítačka Biblie — listovanie po kapitolách naprieč celým Písmom.
 class BibleReaderScreen extends StatefulWidget {
@@ -307,6 +312,16 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     );
   }
 
+  /// Počúvanie bez internetu — stiahnuť knihu [book] (11.3.1).
+  void _openOfflineAudio(String t, String book) {
+    showBibleAudioOfflineSheet(
+      context,
+      translation: t,
+      book: book,
+      onNeedsAccess: _showAudioGift,
+    );
+  }
+
   void _showAudioGift(bool needsLogin) {
     final reason = needsLogin ? 'login' : 'support';
     var acted = false;
@@ -472,6 +487,62 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     _playChapter(b, c, fromVerse: from);
   }
 
+  /// Nahlásiť chybu v označených veršoch (11.3.1) — text aj audio; ide tam,
+  /// kam nahlásenia z lectia (`/admin/error-reports`, push adminom).
+  /// `step_key` = `bible:SSV:Mt:5:3` (prvý označený verš) → admin otvorí
+  /// kapitolu v /admin/bible a vie pregenerovať jej audio.
+  Future<void> _report() async {
+    final (b, c) = _current;
+    final first = _selection.reduce((a, b) => a < b ? a : b);
+    final ref = _selectionRef();
+    final text = _selectionText();
+    final input = await showErrorReportSheet(
+      context,
+      stepTitle: '$ref · $_t',
+      hasAudio: _hasAudio,
+    );
+    if (input == null || !mounted) return;
+    final ok = await ErrorReportService.instance.submit(
+      kind: input.kind,
+      lang: 'sk',
+      stepKey: 'bible:$_t:$b:$c:$first',
+      stepName: '$ref ($_t)',
+      originalText: text.length > 1500 ? text.substring(0, 1500) : text,
+      correctedText: input.corrected,
+      notes: input.notes,
+    );
+    if (!mounted) return;
+    if (ok) setState(_selection.clear);
+    _snack(tr(ok ? 'error_report.sent' : 'error_report.failed'));
+  }
+
+  /// Poznámka k veršu (11.3.1): nová poznámka s odkazom a textom Písma —
+  /// rovnaké polia ako poznámky z lectia (`bible_reference`, `bible_quote`).
+  Future<void> _addNote() async {
+    final loggedIn = Supabase.instance.client.auth.currentSession != null;
+    if (!loggedIn) {
+      _snack(tr('login_required'));
+      return;
+    }
+    final ref = _selectionRef();
+    final quote = _selectionText();
+    setState(_selection.clear);
+    UmamiAnalyticsService().trackEvent('bible_note');
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NoteDetailScreen(
+          note: {
+            'title': ref,
+            'bible_reference': '$ref ($_t)',
+            'bible_quote': quote,
+          },
+        ),
+        settings: const RouteSettings(name: '/notes/detail'),
+      ),
+    );
+  }
+
   void _pray() {
     showBiblePraySheet(
       context,
@@ -585,6 +656,23 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                       ),
                   ],
                 ),
+                if (_hasAudio) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.download_for_offline_outlined,
+                      color: HomeV2.iconAccent(ctx),
+                    ),
+                    title: Text(tr('bible_module.offline_audio_open')),
+                    subtitle: Text(_book(_current.$1)?.name ?? _current.$1),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _openOfflineAudio(_t, _current.$1);
+                    },
+                  ),
+                ],
               ],
             ),
           ),
@@ -747,6 +835,8 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                 onImage: _shareImage,
                 onBookmark: _bookmark,
                 onPray: _pray,
+                onNote: _addNote,
+                onReport: _report,
                 onListen: _hasAudio ? _listenFromSelection : null,
                 onClose: () => setState(_selection.clear),
               )
@@ -754,6 +844,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
             ? _AudioBar(
                 palette: p,
                 onToggle: _bus.togglePlayPause,
+                onDownload: _openOfflineAudio,
                 // Zastaví audio a zavrie lištu (bus.stop zruší aktuálne médium).
                 onClose: () {
                   _queue.stop();
@@ -1166,6 +1257,8 @@ class _SelectionBar extends StatelessWidget {
   final BiblePalette palette;
   final String reference;
   final VoidCallback onCopy, onShare, onImage, onBookmark, onPray, onClose;
+  final VoidCallback onNote;
+  final VoidCallback onReport;
 
   /// „Vypočuť od tohto verša“ — len ak má kapitola audio.
   final VoidCallback? onListen;
@@ -1178,14 +1271,21 @@ class _SelectionBar extends StatelessWidget {
     required this.onImage,
     required this.onBookmark,
     required this.onPray,
+    required this.onNote,
     required this.onClose,
+    required this.onReport,
     this.onListen,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = palette;
-    Widget action(IconData icon, String label, VoidCallback onTap) => Expanded(
+    // Akcie sa posúvajú do strany (Dušan 7. 12.: 7–8 akcií bolo natesno).
+    // Pevná šírka ~4,6 akcie na telefóne → posledná vytŕča a je vidno, že
+    // sa dá posúvať.
+    final itemW = (MediaQuery.sizeOf(context).width - 16) / 4.6;
+    Widget action(IconData icon, String label, VoidCallback onTap) => SizedBox(
+      width: itemW.clamp(64.0, 96.0),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
@@ -1200,7 +1300,7 @@ class _SelectionBar extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: p.text),
+                style: TextStyle(fontSize: 12, color: p.text),
               ),
             ],
           ),
@@ -1233,41 +1333,54 @@ class _SelectionBar extends StatelessWidget {
                     ),
                   ),
                   IconButton(
+                    tooltip: tr('error_report.tooltip'),
+                    icon: const Icon(Icons.flag_outlined, color: kReportRed),
+                    onPressed: onReport,
+                  ),
+                  IconButton(
                     icon: Icon(Icons.close_rounded, color: p.muted),
                     onPressed: onClose,
                   ),
                 ],
               ),
-              Row(
-                children: [
-                  action(Icons.copy_rounded, tr('bible_module.copy'), onCopy),
-                  action(
-                    Icons.ios_share_rounded,
-                    tr('bible_module.share'),
-                    onShare,
-                  ),
-                  action(
-                    Icons.image_outlined,
-                    tr('bible_module.share_image'),
-                    onImage,
-                  ),
-                  action(
-                    Icons.bookmark_add_outlined,
-                    tr('bible_module.bookmark'),
-                    onBookmark,
-                  ),
-                  action(
-                    Icons.favorite_border_rounded,
-                    tr('bible_module.pray'),
-                    onPray,
-                  ),
-                  if (onListen != null)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    action(Icons.copy_rounded, tr('bible_module.copy'), onCopy),
                     action(
-                      Icons.headphones_rounded,
-                      tr('bible_module.listen_from'),
-                      onListen!,
+                      Icons.ios_share_rounded,
+                      tr('bible_module.share'),
+                      onShare,
                     ),
-                ],
+                    action(
+                      Icons.image_outlined,
+                      tr('bible_module.share_image'),
+                      onImage,
+                    ),
+                    action(
+                      Icons.bookmark_add_outlined,
+                      tr('bible_module.bookmark'),
+                      onBookmark,
+                    ),
+                    action(
+                      Icons.edit_note_rounded,
+                      tr('bible_module.note'),
+                      onNote,
+                    ),
+                    action(
+                      Icons.favorite_border_rounded,
+                      tr('bible_module.pray'),
+                      onPray,
+                    ),
+                    if (onListen != null)
+                      action(
+                        Icons.headphones_rounded,
+                        tr('bible_module.listen_from'),
+                        onListen!,
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -1281,10 +1394,14 @@ class _AudioBar extends StatelessWidget {
   final BiblePalette palette;
   final VoidCallback onToggle;
   final VoidCallback onClose;
+
+  /// Stiahnuť práve počúvanú knihu na počúvanie offline (preklad, kniha).
+  final void Function(String t, String book) onDownload;
   const _AudioBar({
     required this.palette,
     required this.onToggle,
     required this.onClose,
+    required this.onDownload,
   });
 
   String _fmt(Duration d) =>
@@ -1384,6 +1501,21 @@ class _AudioBar extends StatelessWidget {
                       );
                     },
                   ),
+                  if (parts.length > 3)
+                    IconButton(
+                      tooltip: tr('bible_module.offline_audio_open'),
+                      icon: Icon(
+                        BibleAudioOffline.instance.downloadedChapters(
+                                  parts[1],
+                                  parts[2],
+                                ) >
+                                0
+                            ? Icons.download_done_rounded
+                            : Icons.download_for_offline_outlined,
+                        color: p.muted,
+                      ),
+                      onPressed: () => onDownload(parts[1], parts[2]),
+                    ),
                   IconButton(
                     tooltip: tr('bible_module.audio_close'),
                     icon: Icon(Icons.close_rounded, color: p.muted),

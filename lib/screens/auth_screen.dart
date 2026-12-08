@@ -7,13 +7,14 @@ import 'package:app_links/app_links.dart';
 import 'package:crypto/crypto.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+
+import '../shared/app_entry.dart';
 import 'package:flutter/services.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/credentials_service.dart';
 import '../utils/app_logger.dart';
-import 'home_screen.dart';
 import '../shared/app_spacing.dart';
 import '../widgets/home_v2/home_v2_tokens.dart';
 
@@ -99,10 +100,7 @@ class _AuthScreenState extends State<AuthScreen> {
       final session = Supabase.instance.client.auth.currentSession;
       if (session != null && mounted) {
         // OAuth login successful, navigating to home
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-          (route) => false,
-        );
+        AppEntry.enter(context);
       }
     }
 
@@ -114,10 +112,7 @@ class _AuthScreenState extends State<AuthScreen> {
       final session = Supabase.instance.client.auth.currentSession;
       if (session != null && mounted) {
         // OAuth login successful, navigating to home
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-          (route) => false,
-        );
+        AppEntry.enter(context);
       }
     }
 
@@ -163,10 +158,7 @@ class _AuthScreenState extends State<AuthScreen> {
         }
 
         if (!mounted) return;
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-          (route) => false,
-        );
+        AppEntry.enter(context);
       }
     } catch (e) {
       appLogger.e('Sign in failed', error: e);
@@ -290,10 +282,7 @@ class _AuthScreenState extends State<AuthScreen> {
         }
 
         if (!mounted) return;
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-          (route) => false,
-        );
+        AppEntry.enter(context);
       }
     } on AuthApiException catch (e) {
       appLogger.w('Sign up AuthApiException: ${e.statusCode}', error: e);
@@ -435,10 +424,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
       if (response.session != null && mounted) {
         setState(() => _isLoading = false);
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-          (route) => false,
-        );
+        AppEntry.enter(context);
       }
     } on SignInWithAppleAuthorizationException catch (e) {
       if (e.code == AuthorizationErrorCode.canceled) {
@@ -474,10 +460,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final currentSession = Supabase.instance.client.auth.currentSession;
     if (currentSession != null && mounted) {
       // User already signed in, navigating to home
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (context) => const HomeScreen()),
-        (route) => false,
-      );
+      AppEntry.enter(context);
       return;
     }
 
@@ -505,10 +488,7 @@ class _AuthScreenState extends State<AuthScreen> {
           });
 
           // Naviguj na domovskú obrazovku
-          Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(builder: (context) => const HomeScreen()),
-            (route) => false,
-          );
+          AppEntry.enter(context);
         }
       } else if (event == AuthChangeEvent.signedOut) {
         // User signed out
@@ -577,10 +557,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   void _continueAsGuest() {
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (context) => const HomeScreen()),
-      (route) => false,
-    );
+    AppEntry.enter(context, asGuest: true);
   }
 
   Widget _buildSocialButton({

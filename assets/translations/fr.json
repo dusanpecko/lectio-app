@@ -482,6 +482,7 @@
   "intention_motivation": "Ajouter une intention",
   "login_required_title": "Connexion requise",
   "login_required_message": "Vous devez vous connecter pour aimer ce contenu.",
+  "intention_login_message": "Veuillez vous connecter pour ajouter une intention ou indiquer que vous avez prié.",
   "send_comment": "Envoyer le commentaire",
   "confirm": "Confirmation",
   "delete_comment_confirm": "Êtes-vous sûr de vouloir supprimer ce commentaire ?",
@@ -1660,6 +1661,7 @@
     "checkout_title": "Commande",
     "pay": "Payer",
     "checkout_error": "Impossible de démarrer le paiement",
+    "checkout_timeout": "Le serveur ne répond pas. Réessayez dans un instant — si vous avez déjà reçu l’e-mail de commande, vous la trouverez dans Mes commandes.",
     "order_success_title": "Merci !",
     "order_success_desc": "Nous traitons ta commande. Nous t'enverrons une confirmation par e-mail.",
     "back_to_shop": "Retour à la boutique",
@@ -1992,7 +1994,10 @@
     "vault_error_retry": "Réessayer",
     "vault_error_discard": "Supprimer et recommencer",
     "vault_error_discard_confirm": "Votre préparation actuelle sera définitivement supprimée et vous repartirez de zéro. Votre code PIN et les autres miroirs sont conservés.",
-    "bio_failed": "Le déverrouillage biométrique a échoué. Utilisez votre code PIN."
+    "bio_failed": "Le déverrouillage biométrique a échoué. Utilisez votre code PIN.",
+    "prep_title": "Ce que je veux confesser",
+    "prep_empty": "Vous n’avez encore rien coché ni noté dans l’examen. Les questions cochées et les notes apparaîtront ici sur une seule carte, pour ne pas devoir changer de page devant le prêtre.",
+    "storage_error": "Le stockage chiffré n’a pas pu être ouvert. Rien n’a été supprimé – veuillez réessayer."
   },
   "creators_title": "Créateurs",
   "sponsors_title": "Ils nous soutiennent",
@@ -2066,5 +2071,38 @@
   },
   "error_loading": "Le contenu n'a pas pu être chargé. Veuillez réessayer.",
   "news_empty": "Il n'y a pas encore d'actualités.",
-  "notes": "Notes"
+  "notes": "Notes",
+  "share_image": {
+    "title": "Partager en image",
+    "share": "Partager l’image",
+    "photo": "Photo d’arrière-plan",
+    "no_photo": "Sans photo",
+    "edit": "Modifier le texte",
+    "restore": "Texte d’origine",
+    "edit_hint": "Seul le texte de l’image change, pas la lectio dans l’application.",
+    "apply": "Appliquer",
+    "overlay": "Voile",
+    "text": "Texte",
+    "reference": "Référence",
+    "reset": "Réinitialiser",
+    "own_photo": "Votre photo",
+    "style_dark": "Sombre",
+    "style_panel": "Panneau clair",
+    "panel": "Panneau"
+  },
+  "bible_module": {
+    "offline_audio_title": "Écouter hors connexion",
+    "offline_audio_hint": "Téléchargez un livre sur votre téléphone et écoutez-le sans connexion. Un chapitre fait en général 1 à 3 Mo, de préférence en Wi-Fi.",
+    "offline_audio_download": "Télécharger {}",
+    "offline_audio_update": "Vérifier et compléter",
+    "offline_audio_progress": "Chapitre {} sur {}",
+    "offline_audio_have": "Téléchargé : {} chapitres · {} Mo",
+    "offline_audio_not_yet": "Pas encore téléchargé",
+    "offline_audio_cancel": "Arrêter",
+    "offline_audio_downloaded": "Autres livres téléchargés ({} Mo au total)",
+    "offline_audio_nothing": "Ce livre n’a pas encore d’audio.",
+    "offline_audio_no_internet": "Le téléchargement nécessite internet. Réessayez une fois connecté.",
+    "offline_audio_open": "Écouter hors connexion",
+    "audio_offline": "Vous êtes hors connexion. Ce chapitre n’est pas téléchargé – vous pouvez télécharger le livre pour l’écouter hors connexion dans les réglages d’affichage."
+  }
 }

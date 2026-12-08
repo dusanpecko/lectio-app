@@ -60,25 +60,41 @@ struct ActioProvider: TimelineProvider {
 
 struct ActioWidgetEntryView: View {
     var entry: ActioEntry
+    @Environment(\.widgetFamily) private var family
     // Brand deep purple #4A5085
     private let brand = Color(red: 0x4A / 255.0, green: 0x50 / 255.0, blue: 0x85 / 255.0)
 
+    // Veľký widget (11.3.1, podnet Ivan Pôbiš 29. 11.): čo najviac textu
+    // Actio — väčšie písmo a viac riadkov; malý/stredný ostávajú ako boli.
+    private var isLarge: Bool {
+        family == .systemLarge || family == .systemExtraLarge
+    }
+
+    private var lineLimit: Int {
+        switch family {
+        case .systemLarge: return 14
+        case .systemExtraLarge: return 16
+        default: return 5
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: isLarge ? 10 : 6) {
             Text("ACTIO")
-                .font(.caption2).bold()
+                .font(isLarge ? .caption : .caption2).bold()
                 .tracking(1.5)
                 .foregroundColor(brand)
             Text(entry.text)
-                .font(.system(.callout, design: .serif))
+                .font(.system(isLarge ? .title3 : .callout, design: .serif))
                 .italic()
-                .lineLimit(5)
-                .minimumScaleFactor(0.7)
+                .lineSpacing(isLarge ? 4 : 0)
+                .lineLimit(lineLimit)
+                .minimumScaleFactor(isLarge ? 0.6 : 0.7)
                 .foregroundColor(.primary)
             Spacer(minLength: 0)
             if !entry.reference.isEmpty {
                 Text(entry.reference)
-                    .font(.caption2)
+                    .font(isLarge ? .footnote : .caption2)
                     .foregroundColor(.secondary)
             }
         }
@@ -105,6 +121,6 @@ struct ActioWidget: Widget {
         }
         .configurationDisplayName("Actio")
         .description("Dnešný duchovný impulz z Lectio Divina.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
     }
 }

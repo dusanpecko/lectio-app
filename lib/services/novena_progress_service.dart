@@ -226,7 +226,7 @@ class NovenaProgressService {
               channelDescription: 'Denné pripomienky rozmodleného deviatnika',
               importance: Importance.high,
               priority: Priority.high,
-              icon: '@mipmap/launcher_icon',
+              icon: '@drawable/ic_stat_lectio',
             ),
             iOS: DarwinNotificationDetails(
               presentAlert: true,

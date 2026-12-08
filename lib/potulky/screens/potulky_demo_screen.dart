@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import '../../bible/widgets/bible_hero.dart';
 import '../../bible/widgets/bible_pill.dart';
 import '../../screens/donation_screen.dart';
-import '../../shared/app_orientation.dart';
 import '../../shared/app_spacing.dart';
 import '../../widgets/home_v2/home_v2_tokens.dart';
 import '../potulky_models.dart';
@@ -20,8 +19,8 @@ import '../widgets/wordsearch_game.dart';
 /// hra → odomknutie → video → písmeno → zamyslenie → modlitba → výzva →
 /// splnené. Len SK, obsah z `/api/public/potulky/demo`.
 ///
-/// Celé Potulky sú NA LEŽATO (rozhodnutie Dušana): pri vstupe sa zamkne
-/// landscape, pri odchode sa vráti orientácia appky ([AppOrientation]).
+/// Potulky sú na výšku; na šírku len video na celú obrazovku (Dušan 7. 12.).
+/// Orientáciu rieši [OrientationRouteObserver] podľa vrchnej obrazovky.
 class PotulkyDemoScreen extends StatefulWidget {
   const PotulkyDemoScreen({super.key});
 
@@ -54,14 +53,7 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
   @override
   void initState() {
     super.initState();
-    AppOrientation.lockLandscape();
     _load();
-  }
-
-  @override
-  void dispose() {
-    AppOrientation.lockDefault();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -109,10 +101,7 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
     }
   }
 
-  /// Dar je mimo Potuliek → na čas daru späť na výšku, potom znova ležato.
   Future<void> _openSupport() async {
-    await AppOrientation.lockDefault();
-    if (!mounted) return;
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -123,93 +112,86 @@ class _PotulkyDemoScreenState extends State<PotulkyDemoScreen> {
         settings: const RouteSettings(name: '/donation/potulky'),
       ),
     );
-    if (mounted) await AppOrientation.lockLandscape();
   }
 
   @override
   Widget build(BuildContext context) {
     final day = _day;
-    return PopScope(
-      // Orientácia appky sa vracia už pri odchode (nie až po animácii).
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) AppOrientation.lockDefault();
-      },
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: HomeV2.isDark(context)
-            ? SystemUiOverlayStyle.light
-            : SystemUiOverlayStyle.dark,
-        child: Scaffold(
-          backgroundColor: HomeV2.background(context),
-          // Jemný prechod hore ako BibleHero (bez veľkého hero — sme na ležato).
-          body: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: const [0, 0.45],
-                colors: [
-                  HomeV2.primary.withValues(
-                    alpha: HomeV2.isDark(context) ? 0.32 : 0.14,
-                  ),
-                  HomeV2.background(context),
-                ],
-              ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: HomeV2.isDark(context)
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: HomeV2.background(context),
+        // Jemný prechod hore ako BibleHero (bez veľkého hero — sme na ležato).
+        body: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0, 0.45],
+              colors: [
+                HomeV2.primary.withValues(
+                  alpha: HomeV2.isDark(context) ? 0.32 : 0.14,
+                ),
+                HomeV2.background(context),
+              ],
             ),
-            // V landscape je výrez/Dynamic Island po stranách → SafeArea všade.
-            child: SafeArea(
-              child: day == null
-                  ? _emptyState()
-                  : Column(
-                      children: [
-                        _topBar(day),
-                        Expanded(
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 1100),
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  AppSpacing.lg,
-                                  0,
-                                  AppSpacing.lg,
-                                  AppSpacing.md,
-                                ),
-                                // Výmena kariet: nová prichádza sprava,
-                                // jemne sa zväčší a zosvetlí.
-                                child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 360),
-                                  switchInCurve: Curves.easeOutCubic,
-                                  switchOutCurve: Curves.easeInCubic,
-                                  layoutBuilder: (current, previous) =>
-                                      Stack(children: [...previous, ?current]),
-                                  transitionBuilder: (child, anim) =>
-                                      FadeTransition(
-                                        opacity: anim,
-                                        child: SlideTransition(
-                                          position: Tween(
-                                            begin: const Offset(0.06, 0),
-                                            end: Offset.zero,
+          ),
+          // V landscape je výrez/Dynamic Island po stranách → SafeArea všade.
+          child: SafeArea(
+            child: day == null
+                ? _emptyState()
+                : Column(
+                    children: [
+                      _topBar(day),
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1100),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.lg,
+                                0,
+                                AppSpacing.lg,
+                                AppSpacing.md,
+                              ),
+                              // Výmena kariet: nová prichádza sprava,
+                              // jemne sa zväčší a zosvetlí.
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 360),
+                                switchInCurve: Curves.easeOutCubic,
+                                switchOutCurve: Curves.easeInCubic,
+                                layoutBuilder: (current, previous) =>
+                                    Stack(children: [...previous, ?current]),
+                                transitionBuilder: (child, anim) =>
+                                    FadeTransition(
+                                      opacity: anim,
+                                      child: SlideTransition(
+                                        position: Tween(
+                                          begin: const Offset(0.06, 0),
+                                          end: Offset.zero,
+                                        ).animate(anim),
+                                        child: ScaleTransition(
+                                          scale: Tween(
+                                            begin: 0.96,
+                                            end: 1.0,
                                           ).animate(anim),
-                                          child: ScaleTransition(
-                                            scale: Tween(
-                                              begin: 0.96,
-                                              end: 1.0,
-                                            ).animate(anim),
-                                            child: child,
-                                          ),
+                                          child: child,
                                         ),
                                       ),
-                                  child: PotulkyStepCard(
-                                    key: ValueKey(_step),
-                                    child: _stepView(day),
-                                  ),
+                                    ),
+                                child: PotulkyStepCard(
+                                  key: ValueKey(_step),
+                                  child: _stepView(day),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ],
-                    ),
-            ),
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),

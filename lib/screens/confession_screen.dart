@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../models/confession_mirror.dart';
+import '../models/confession_preparation.dart';
 import '../shared/audio_player_factory.dart';
 import '../services/confession_vault_service.dart';
 import '../utils/app_logger.dart';
@@ -112,7 +113,10 @@ class _ConfessionScreenState extends State<ConfessionScreen>
         await player.setAudioSource(
           AudioSource.uri(
             Uri.parse(url),
-            tag: MediaItem(id: 'confession_${_mirror.id}', title: 'Lectio Divina'),
+            tag: MediaItem(
+              id: 'confession_${_mirror.id}',
+              title: 'Lectio Divina',
+            ),
           ),
         );
         if (mounted) setState(() => _audioLoadedUrl = url);
@@ -321,9 +325,8 @@ class _ConfessionScreenState extends State<ConfessionScreen>
       _audioPosSec = (entry?['audio_pos'] as num?)?.toInt() ?? 0;
       // Zosynchronizuj controllery poznámok
       for (final s in _mirror.sections) {
-        _noteCtrls
-            .putIfAbsent(s.id, () => TextEditingController())
-            .text = _notes[s.id] ?? '';
+        _noteCtrls.putIfAbsent(s.id, () => TextEditingController()).text =
+            _notes[s.id] ?? '';
       }
       _loadingAnswers = false;
     });
@@ -487,11 +490,131 @@ class _ConfessionScreenState extends State<ConfessionScreen>
               style: HomeV2.serifTitle(ctx, size: 22, height: 1.2),
             ),
             if (m.guideConfessionFlow != null)
-              _guideBlock(ctx, 'confession.guide_flow'.tr(), m.guideConfessionFlow!),
+              _guideBlock(
+                ctx,
+                'confession.guide_flow'.tr(),
+                m.guideConfessionFlow!,
+              ),
             if (m.guideInvocation != null)
-              _guideBlock(ctx, 'confession.guide_invocation'.tr(), m.guideInvocation!),
+              _guideBlock(
+                ctx,
+                'confession.guide_invocation'.tr(),
+                m.guideInvocation!,
+              ),
+            // Moja príprava (11.3.1) — kde sa v spovedi vyznávajú hriechy.
+            _preparationBlock(ctx),
             if (m.guideContrition != null)
-              _guideBlock(ctx, 'confession.guide_contrition'.tr(), m.guideContrition!),
+              _guideBlock(
+                ctx,
+                'confession.guide_contrition'.tr(),
+                m.guideContrition!,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Zaškrtnuté otázky + poznámky na jednej karte (len z odomknutého trezoru).
+  Widget _preparationBlock(BuildContext ctx) {
+    final parts = confessionPreparation(_mirror, _checked, _notes);
+    final muted = HomeV2.textMuted(ctx);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: HomeV2.primary.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: HomeV2.primary.withValues(alpha: 0.15)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.lock_outline_rounded,
+                  size: 16,
+                  color: HomeV2.gold,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'confession.prep_title'.tr(),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      color: HomeV2.gold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            if (parts.isEmpty)
+              Text(
+                'confession.prep_empty'.tr(),
+                style: TextStyle(fontSize: 15, height: 1.5, color: muted),
+              ),
+            for (final part in parts) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: 4),
+                child: Text(
+                  part.title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: HomeV2.textDark(ctx),
+                  ),
+                ),
+              ),
+              for (final item in part.items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 7, right: 8),
+                        child: Container(
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            color: HomeV2.primary,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          item,
+                          style: TextStyle(
+                            fontSize: 16,
+                            height: 1.5,
+                            color: HomeV2.textDark(ctx),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (part.note != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, bottom: 6),
+                  child: Text(
+                    part.note!,
+                    style: TextStyle(
+                      fontSize: 16,
+                      height: 1.5,
+                      fontStyle: FontStyle.italic,
+                      color: HomeV2.textDark(ctx),
+                    ),
+                  ),
+                ),
+            ],
           ],
         ),
       ),
@@ -564,63 +687,63 @@ class _ConfessionScreenState extends State<ConfessionScreen>
           navigator.pop();
         },
         child: Scaffold(
-        backgroundColor: HomeV2.background(context),
-        body: Stack(
-          children: [
-            _selectedBase == null
-                ? _buildPickerView()
-                : _loadingAnswers
-                ? const Center(
-                    child: CircularProgressIndicator(color: HomeV2.primary),
-                  )
-                : _vaultError
-                ? _buildVaultErrorView()
-                : Column(
-                    children: [
-                      Expanded(
-                        // Ťuknutie mimo textového poľa zavrie klávesnicu
-                        // (translucent — nekradne tapy checkboxom/tlačidlám).
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onTap: () =>
-                              FocusManager.instance.primaryFocus?.unfocus(),
-                          child: PageView.builder(
-                            controller: _pageController,
-                            itemCount: _slideCount,
-                            onPageChanged: (i) =>
-                                setState(() => _slideIndex = i),
-                            itemBuilder: (_, i) => CustomScrollView(
-                              // Potiahnutie pri scrolle tiež zavrie klávesnicu.
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              slivers: [
-                                _heroSliver(),
-                                SliverToBoxAdapter(child: _buildSlideBody(i)),
-                              ],
+          backgroundColor: HomeV2.background(context),
+          body: Stack(
+            children: [
+              _selectedBase == null
+                  ? _buildPickerView()
+                  : _loadingAnswers
+                  ? const Center(
+                      child: CircularProgressIndicator(color: HomeV2.primary),
+                    )
+                  : _vaultError
+                  ? _buildVaultErrorView()
+                  : Column(
+                      children: [
+                        Expanded(
+                          // Ťuknutie mimo textového poľa zavrie klávesnicu
+                          // (translucent — nekradne tapy checkboxom/tlačidlám).
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onTap: () =>
+                                FocusManager.instance.primaryFocus?.unfocus(),
+                            child: PageView.builder(
+                              controller: _pageController,
+                              itemCount: _slideCount,
+                              onPageChanged: (i) =>
+                                  setState(() => _slideIndex = i),
+                              itemBuilder: (_, i) => CustomScrollView(
+                                // Potiahnutie pri scrolle tiež zavrie klávesnicu.
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.onDrag,
+                                slivers: [
+                                  _heroSliver(),
+                                  SliverToBoxAdapter(child: _buildSlideBody(i)),
+                                ],
+                              ),
                             ),
                           ),
                         ),
+                        if (_audioLoadedUrl != null) _buildAudioBar(),
+                        _buildSlideNav(),
+                      ],
+                    ),
+              // Súkromný cover — nič zo spovede nesmie byť v systémovom snapshote.
+              if (_obscured)
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: HomeV2.background(context),
+                    child: Center(
+                      child: Icon(
+                        Icons.lock_rounded,
+                        size: 56,
+                        color: HomeV2.primary.withValues(alpha: 0.6),
                       ),
-                      if (_audioLoadedUrl != null) _buildAudioBar(),
-                      _buildSlideNav(),
-                    ],
-                  ),
-            // Súkromný cover — nič zo spovede nesmie byť v systémovom snapshote.
-            if (_obscured)
-              Positioned.fill(
-                child: ColoredBox(
-                  color: HomeV2.background(context),
-                  child: Center(
-                    child: Icon(
-                      Icons.lock_rounded,
-                      size: 56,
-                      color: HomeV2.primary.withValues(alpha: 0.6),
                     ),
                   ),
                 ),
-              ),
-          ],
-        ),
+            ],
+          ),
         ),
       ),
     );
@@ -647,9 +770,9 @@ class _ConfessionScreenState extends State<ConfessionScreen>
             Text(
               'confession.vault_error_title'.tr(),
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
@@ -854,11 +977,12 @@ class _ConfessionScreenState extends State<ConfessionScreen>
           onPressed: () => showConfessionPrivacySheet(context),
           icon: const Icon(Icons.shield_rounded, color: Colors.white),
         ),
-        if (_mirror.hasGuide)
-          IconButton(
-            onPressed: _openGuide,
-            icon: const Icon(Icons.menu_book_rounded, color: Colors.white),
-          ),
+        // Vždy — Sprievodca nesie aj kartu „Čo chcem vyznať“ (11.3.1).
+        IconButton(
+          tooltip: 'confession.guide_title'.tr(),
+          onPressed: _openGuide,
+          icon: const Icon(Icons.menu_book_rounded, color: Colors.white),
+        ),
         IconButton(
           onPressed: () async {
             await _flushBeforeExit();
@@ -940,10 +1064,7 @@ class _ConfessionScreenState extends State<ConfessionScreen>
 
   List<Widget> _sectionChildren(ConfessionSection s) {
     return [
-      Text(
-        s.title,
-        style: HomeV2.serifTitle(context, size: 20, height: 1.2),
-      ),
+      Text(s.title, style: HomeV2.serifTitle(context, size: 20, height: 1.2)),
       const SizedBox(height: AppSpacing.md),
       for (final q in s.questions)
         if (_isDescription(q.text))
@@ -964,44 +1085,44 @@ class _ConfessionScreenState extends State<ConfessionScreen>
             ),
           )
         else
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            onTap: () => _toggleQuestion(q.id),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child: Icon(
-                      _checked.contains(q.id)
-                          ? Icons.check_box_rounded
-                          : Icons.check_box_outline_blank_rounded,
-                      size: 22,
-                      color: _checked.contains(q.id)
-                          ? HomeV2.primary
-                          : HomeV2.textMuted(context),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Text(
-                      q.text,
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        height: 1.5,
-                        color: HomeV2.textDark(context),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              onTap: () => _toggleQuestion(q.id),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Icon(
+                        _checked.contains(q.id)
+                            ? Icons.check_box_rounded
+                            : Icons.check_box_outline_blank_rounded,
+                        size: 22,
+                        color: _checked.contains(q.id)
+                            ? HomeV2.primary
+                            : HomeV2.textMuted(context),
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(
+                        q.text,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          height: 1.5,
+                          color: HomeV2.textDark(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
       const SizedBox(height: AppSpacing.lg),
       // Poznámka per sekcia (šifrovaná)
       Text(
@@ -1038,23 +1159,23 @@ class _ConfessionScreenState extends State<ConfessionScreen>
       if (m.closingPrayer != null)
         _prayerCard('confession.closing_prayer'.tr(), m.closingPrayer!),
       const SizedBox(height: AppSpacing.xl),
-      if (m.hasGuide)
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: HomeV2.primary,
-              side: const BorderSide(color: HomeV2.primary),
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.full),
-              ),
+      // Vždy — Sprievodca nesie aj kartu s prípravou (11.3.1).
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: HomeV2.primary,
+            side: const BorderSide(color: HomeV2.primary),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.full),
             ),
-            onPressed: _openGuide,
-            icon: const Icon(Icons.menu_book_rounded),
-            label: Text('confession.guide_button'.tr()),
           ),
+          onPressed: _openGuide,
+          icon: const Icon(Icons.menu_book_rounded),
+          label: Text('confession.guide_button'.tr()),
         ),
+      ),
       const SizedBox(height: AppSpacing.md),
       SizedBox(
         width: double.infinity,

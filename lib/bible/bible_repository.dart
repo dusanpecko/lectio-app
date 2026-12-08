@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../utils/app_logger.dart';
+import 'bible_audio_offline.dart';
 import 'bible_models.dart';
 import 'bible_text.dart';
 
@@ -256,7 +257,7 @@ class BibleRepository extends ChangeNotifier {
       }
       final data = bytes.takeBytes();
       // Overenie pred uložením — rozbitý súbor by čítačku zablokoval.
-      final parsed = await Isolate.run(() => _parseBundle(data));
+      final parsed = await _parseInIsolate(data);
       final file = File('${_dir!.path}/sk-$code-v$version.json.gz');
       await file.writeAsBytes(data, flush: true);
       for (final f in _dir!.listSync().whereType<File>()) {
@@ -299,7 +300,7 @@ class BibleRepository extends ChangeNotifier {
         final bytes = await File(
           '${_dir!.path}/sk-$code-v$v.json.gz',
         ).readAsBytes();
-        final parsed = await Isolate.run(() => _parseBundle(bytes));
+        final parsed = await _parseInIsolate(bytes);
         _bundles[code] = parsed;
         return parsed;
       } catch (e) {
@@ -401,6 +402,11 @@ class BibleRepository extends ChangeNotifier {
   // ── Audio (predplatitelia) ───────────────────────────────────────────────
 
   Future<BibleAudioResult> audioUrl(String t, String book, int chapter) async {
+    // Stiahnutá kapitola (11.3.1, počúvanie offline): bez internetu sa hrá
+    // ona; s internetom rozhoduje server (prístup) a ak má tú istú verziu,
+    // hrá sa lokálny súbor. Kratší limit, nech offline nečaká 12 s.
+    await BibleAudioOffline.instance.init();
+    final local = BibleAudioOffline.instance.chapter(t, book, chapter);
     // Pýtame sa servera aj bez prihlásenia — admin môže audio dočasne
     // otvoriť všetkým (napr. Vianoce); inak server vráti 401 → needsLogin.
     final token = Supabase.instance.client.auth.currentSession?.accessToken;
@@ -416,11 +422,14 @@ class BibleRepository extends ChangeNotifier {
                 'Authorization': 'Bearer $token',
             },
           )
-          .timeout(const Duration(seconds: 12));
+          .timeout(Duration(seconds: local != null ? 4 : 12));
       switch (res.statusCode) {
         case 200:
           final j = jsonDecode(res.body) as Map;
           final url = j['url'] as String?;
+          if (local != null && url == local.url) {
+            return BibleAudioResult(BibleAudioStatus.ok, local.path, local.verses);
+          }
           final verses = [
             for (final v in (j['verses'] as List? ?? const []))
               if (v is List && v.length >= 2)
@@ -444,6 +453,9 @@ class BibleRepository extends ChangeNotifier {
       if (e is SocketException ||
           e is TimeoutException ||
           e is http.ClientException) {
+        if (local != null) {
+          return BibleAudioResult(BibleAudioStatus.ok, local.path, local.verses);
+        }
         return const BibleAudioResult(BibleAudioStatus.offline);
       }
       return const BibleAudioResult(BibleAudioStatus.error);
@@ -475,6 +487,14 @@ class _BundleData {
   final List<_IndexEntry> index;
   const _BundleData(this.chapters, this.index);
 }
+
+/// Rozbalenie balíka mimo hlavného vlákna. MUSÍ byť top-level: closure
+/// v metóde repozitára zachytí aj `this` (s Future vo vnútri) a
+/// `Isolate.run` ho odmietne („object is unsendable“). Tak sa v 11.3.0
+/// pri každom načítaní z disku balík zmazal → text offline nefungoval
+/// (Pixel 7. 12. 2026).
+Future<_BundleData> _parseInIsolate(Uint8List bytes) =>
+    Isolate.run(() => _parseBundle(bytes));
 
 _BundleData _parseBundle(Uint8List bytes) {
   // Storage posiela application/gzip bez Content-Encoding → rozbaliť tu.

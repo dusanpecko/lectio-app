@@ -1,4 +1,5 @@
 import 'shared/onboarding_version.dart';
+import 'shared/app_entry.dart';
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -42,6 +43,7 @@ import 'services/supporter_service.dart';
 import 'services/lectio_completion_service.dart';
 import 'services/umami_analytics_service.dart';
 import '../shared/app_spacing.dart';
+import 'services/hero_image_service.dart';
 import 'shared/app_orientation.dart';
 
 final _logger = appLogger;
@@ -127,6 +129,8 @@ Future<void> main() async {
   await _startupStep('audio v pozadí', () => JustAudioBackground.init(
     androidNotificationChannelId: 'sk.lectio.divina.audio',
     androidNotificationChannelName: 'Lectio Divina Audio',
+    // Jednofarebná ikona (farebná ikona appky sa v lište zobrazí ako biely štvorček, 6. 12.)
+    androidNotificationIcon: 'drawable/ic_stat_lectio',
     androidNotificationOngoing: false,
     androidShowNotificationBadge: true,
     androidStopForegroundOnPause: false,
@@ -210,6 +214,10 @@ Future<void> main() async {
     startLocale = await _getStartLocale(themeProvider.languageCode);
   }, timeout: const Duration(seconds: 3));
 
+  // Obrázky úvodu podľa obdobia (11.3.1) — len disk, server až na pozadí.
+  await _startupStep('obrázky úvodu', () => HeroImageService.instance.init(),
+      timeout: const Duration(seconds: 2));
+
   runApp(
     ChangeNotifierProvider.value(
       value: themeProvider,
@@ -262,7 +270,11 @@ class MyApp extends StatelessWidget {
       darkTheme: darkTheme,
       themeMode: themeProvider.themeMode,
       initialRoute: '/',
-      navigatorObservers: [UmamiNavigationObserver(), appRouteObserver],
+      navigatorObservers: [
+        UmamiNavigationObserver(),
+        appRouteObserver,
+        orientationRouteObserver,
+      ],
       localizationsDelegates: [...context.localizationDelegates],
       supportedLocales: context.supportedLocales,
       locale: context.locale,
@@ -430,6 +442,8 @@ class _FCMInitializerState extends State<FCMInitializer>
       // Retencia (11.2.4): návrat do popredia = otvorenie (max 1× za deň)
       AppActivityService.instance.onForeground();
       AppActivityService.instance.recordOpen();
+      // 11.3.1: pageview z „tichého“ štartu na pozadí až pri skutočnom otvorení
+      UmamiNavigationObserver.onAppResumed();
       // Audio lectia dohralo na pozadí → ponuka pripomienky až teraz
       LectioCompletionService.instance.onAppResumed();
 
@@ -527,8 +541,8 @@ class _SessionHandlerState extends State<SessionHandler> {
               });
         }
 
-        // Odpojenie FCM tokenu pri odhlásení robí FcmService (žije stále;
-        // SessionHandler zaniká pri pushAndRemoveUntil — audit F03).
+        // Odpojenie FCM tokenu pri odhlásení robí FcmService (žije stále).
+        if (data.event == AuthChangeEvent.signedOut) AppEntry.guest = false;
 
         setState(() {
           session = Supabase.instance.client.auth.currentSession;
@@ -537,6 +551,8 @@ class _SessionHandlerState extends State<SessionHandler> {
     } catch (e) {
       _logger.e('🔐 Odber zmien prihlásenia sa nepodarilo vytvoriť: $e');
     }
+
+    AppEntry.changes.addListener(_onEntryChanged);
 
     // Kontrola čakajúcej notifikácie + kontrola verzie appky (force/soft update)
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -587,8 +603,19 @@ class _SessionHandlerState extends State<SessionHandler> {
     }
   }
 
+  /// Prihlásenie / hosť / odhlásenie (audit F03 — vstup je stav, nie route).
+  void _onEntryChanged() {
+    if (!mounted) return;
+    Session? current;
+    try {
+      current = Supabase.instance.client.auth.currentSession;
+    } catch (_) {}
+    setState(() => session = current);
+  }
+
   @override
   void dispose() {
+    AppEntry.changes.removeListener(_onEntryChanged);
     _authSubscription?.cancel();
     super.dispose();
   }
@@ -620,7 +647,7 @@ class _SessionHandlerState extends State<SessionHandler> {
       );
     }
 
-    if (session == null) {
+    if (session == null && !AppEntry.guest) {
       return const AuthScreen();
     } else {
       return const HomeScreen();

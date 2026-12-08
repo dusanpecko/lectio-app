@@ -480,6 +480,7 @@
   "intention_motivation": "Pridať úmysel",
   "login_required_title": "Vyžaduje sa prihlásenie",
   "login_required_message": "Pre označenie „Páči sa mi“ sa musíte prihlásiť.",
+  "intention_login_message": "Pre pridanie prosby alebo označenie modlitby sa musíte prihlásiť.",
   "send_comment": "Odoslať komentár",
   "confirm": "Potvrdenie",
   "delete_comment_confirm": "Naozaj chcete vymazať tento komentár?",
@@ -1666,6 +1667,7 @@
     "checkout_title": "Objednávka",
     "pay": "Zaplatiť",
     "checkout_error": "Platbu sa nepodarilo začať",
+    "checkout_timeout": "Server neodpovedá. Skúste to znova o chvíľu — ak už prišiel e-mail o objednávke, nájdete ju v Mojich objednávkach.",
     "order_success_title": "Ďakujeme!",
     "order_success_desc": "Vašu objednávku spracúvame. Potvrdenie vám pošleme e-mailom.",
     "back_to_shop": "Späť do obchodu",
@@ -1998,7 +2000,10 @@
     "vault_error_retry": "Skúsiť znova",
     "vault_error_discard": "Zmazať a začať odznova",
     "vault_error_discard_confirm": "Doterajšia príprava sa nenávratne zmaže a začnete s prázdnou. PIN aj ostatné zrkadlá ostanú zachované.",
-    "bio_failed": "Odomknutie biometriou sa nepodarilo. Použite PIN."
+    "bio_failed": "Odomknutie biometriou sa nepodarilo. Použite PIN.",
+    "prep_title": "Čo chcem vyznať",
+    "prep_empty": "Zatiaľ ste v zrkadle nič neoznačili ani nepoznačili. Zaškrtnuté otázky a poznámky sa tu ukážu na jednej karte – aby ste pred kňazom nemuseli prepínať strany.",
+    "storage_error": "Šifrované úložisko sa teraz nepodarilo otvoriť. Nič sa nezmazalo – skúste to, prosím, znova."
   },
   "creators_title": "Tvorcovia",
   "sponsors_title": "Podporili nás",
@@ -2129,6 +2134,7 @@
     "share": "Zdieľať",
     "share_image": "Obrázok",
     "bookmark": "Záložka",
+    "note": "Poznámka",
     "pray": "Modliť sa",
     "load_error": "Text sa nepodarilo načítať. Skontrolujte pripojenie na internet.",
     "meta_error": "Biblia sa pri prvom otvorení potrebuje pripojiť na internet.",
@@ -2143,7 +2149,7 @@
     "audio_support": "Podporiť lectio.one",
     "audio_missing": "Audio k tejto kapitole ešte pripravujeme.",
     "audio_error": "Audio sa nepodarilo spustiť. Skúste to znova.",
-    "audio_offline": "Ste offline. Audio sa dá počúvať len s pripojením na internet.",
+    "audio_offline": "Ste offline. Túto kapitolu nemáte stiahnutú – knihu si stiahnete na počúvanie bez internetu v nastaveniach zobrazenia.",
     "image_title": "Zdieľať ako obrázok",
     "pray_title": "Modliť sa s týmto textom",
     "pray_steps": {
@@ -2164,7 +2170,19 @@
     },
     "now_playing": "Počúvate Písmo",
     "stop_audio": "Zastaviť",
-    "open_chapter": "Otvoriť kapitolu"
+    "open_chapter": "Otvoriť kapitolu",
+    "offline_audio_title": "Počúvanie bez internetu",
+    "offline_audio_hint": "Stiahnite si knihu do telefónu a počúvajte ju aj bez pripojenia. Kapitola má zvyčajne 1–3 MB, preto radšej cez Wi-Fi.",
+    "offline_audio_download": "Stiahnuť {}",
+    "offline_audio_update": "Skontrolovať a doplniť",
+    "offline_audio_progress": "Kapitola {} z {}",
+    "offline_audio_have": "Stiahnuté: {} kapitol · {} MB",
+    "offline_audio_not_yet": "Zatiaľ nestiahnuté",
+    "offline_audio_cancel": "Zastaviť",
+    "offline_audio_downloaded": "Ďalšie stiahnuté knihy ({} MB spolu)",
+    "offline_audio_nothing": "K tejto knihe ešte nie je audio.",
+    "offline_audio_no_internet": "Na stiahnutie treba internet. Skúste to znova s pripojením.",
+    "offline_audio_open": "Počúvanie bez internetu"
   },
   "potulky": {
     "title": "Potulky Bibliou",
@@ -2214,5 +2232,23 @@
   },
   "error_loading": "Obsah sa nepodarilo načítať. Skúste to znova.",
   "news_empty": "Zatiaľ tu nie sú žiadne novinky.",
-  "notes": "Poznámky"
+  "notes": "Poznámky",
+  "share_image": {
+    "title": "Zdieľať ako obrázok",
+    "share": "Zdieľať obrázok",
+    "photo": "Fotka na pozadí",
+    "no_photo": "Bez fotky",
+    "edit": "Upraviť text",
+    "restore": "Pôvodný text",
+    "edit_hint": "Zmení sa len text na obrázku, nie lectio v aplikácii.",
+    "apply": "Použiť",
+    "overlay": "Prekrytie",
+    "text": "Text",
+    "reference": "Citácia",
+    "reset": "Pôvodné nastavenie",
+    "own_photo": "Vlastná fotka",
+    "style_dark": "Tmavý",
+    "style_panel": "Svetlý panel",
+    "panel": "Panel"
+  }
 }

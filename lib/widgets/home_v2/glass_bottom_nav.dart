@@ -93,8 +93,9 @@ class GlassBottomNav extends StatelessWidget {
                 horizontal: AppSpacing.xs,
                 vertical: AppSpacing.sm,
               ),
+              // Každá položka dostane rovnaký diel šírky (audit F11: na 320 px
+              // päť položiek s pevným paddingom pretieklo o ~120 px).
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: List.generate(navItems.length, (index) {
                   final Widget button = _NavButton(
                     item: navItems[index],
@@ -104,7 +105,9 @@ class GlassBottomNav extends StatelessWidget {
                       onTap(index);
                     },
                   );
-                  return wrapItem?.call(index, button) ?? button;
+                  return Expanded(
+                    child: wrapItem?.call(index, button) ?? button,
+                  );
                 }),
               ),
             ),
@@ -135,50 +138,58 @@ class _NavButton extends StatelessWidget {
       button: true,
       selected: isActive,
       label: tr(item.labelKey),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xs,
-            vertical: 4,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: HomeV2.anim,
-                curve: HomeV2.curve,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? activeColor.withValues(alpha: 0.14)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  item.icon,
-                  size: 24,
-                  color: isActive ? activeColor : inactiveColor,
-                ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Podklad aktívnej ikony: 16 px po stranách, na úzkom displeji menej.
+          final pill = constraints.maxWidth.isFinite
+              ? ((constraints.maxWidth - 24 - 8) / 2).clamp(2.0, AppSpacing.lg)
+              : AppSpacing.lg;
+          return InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: 4,
               ),
-              const SizedBox(height: 3),
-              Text(
-                tr(item.labelKey),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                  color: isActive ? activeColor : inactiveColor,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedContainer(
+                    duration: HomeV2.anim,
+                    curve: HomeV2.curve,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: pill,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isActive
+                          ? activeColor.withValues(alpha: 0.14)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      item.icon,
+                      size: 24,
+                      color: isActive ? activeColor : inactiveColor,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    tr(item.labelKey),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                      color: isActive ? activeColor : inactiveColor,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }

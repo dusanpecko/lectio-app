@@ -30,7 +30,25 @@ class QuickActionsService {
     _navigatorKey = navigatorKey;
     if (!_handlerReady) {
       _handlerReady = true;
-      _quickActions.initialize(_handle);
+      // Štart na pozadí (push bez otvorenia) nemá Activity → plugin hodí
+      // `quick_action_getlaunchaction_no_activity`. Skúsime to znova, keď
+      // človek appku naozaj otvorí (7. 12., log z Pixelu).
+      _quickActions.initialize(_handle).catchError((Object e) {
+        _handlerReady = false;
+        late final AppLifecycleListener listener;
+        listener = AppLifecycleListener(
+          onResume: () {
+            listener.dispose();
+            final key = _navigatorKey;
+            if (key != null && !_handlerReady) {
+              _handlerReady = true;
+              _quickActions.initialize(_handle).catchError((Object _) {
+                _handlerReady = false;
+              });
+            }
+          },
+        );
+      });
     }
     await refreshItems(lang);
   }

@@ -267,7 +267,7 @@ class LocalNotificationsService {
 
       // Android nastavenia - VYTVOR NOTIFICATION CHANNELS!
       const AndroidInitializationSettings initializationSettingsAndroid =
-          AndroidInitializationSettings('@mipmap/launcher_icon');
+          AndroidInitializationSettings('@drawable/ic_stat_lectio');
 
       // Vytvor notification channels pre Android 8.0+
       const AndroidNotificationChannel dailyLectioChannel =
@@ -684,7 +684,7 @@ class LocalNotificationsService {
             channelDescription: 'Uvítacie správy pre nových používateľov',
             importance: Importance.high,
             priority: Priority.high,
-            icon: '@mipmap/launcher_icon',
+            icon: '@drawable/ic_stat_lectio',
             fullScreenIntent: true,
             number: 1,
           ),
@@ -840,7 +840,7 @@ class LocalNotificationsService {
             channelDescription: 'Pripomienky času na modlitbu',
             importance: Importance.high,
             priority: Priority.high,
-            icon: '@mipmap/launcher_icon',
+            icon: '@drawable/ic_stat_lectio',
             fullScreenIntent: true,
             number: 1,
           ),

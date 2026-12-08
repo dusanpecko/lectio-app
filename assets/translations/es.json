@@ -482,6 +482,7 @@
   "intention_motivation": "Añadir intención",
   "login_required_title": "Inicio de sesión requerido",
   "login_required_message": "Debes iniciar sesión para indicar que te gusta esto.",
+  "intention_login_message": "Inicia sesión para añadir una intención o marcar que has rezado.",
   "send_comment": "Enviar comentario",
   "confirm": "Confirmación",
   "delete_comment_confirm": "¿Seguro que quieres eliminar este comentario?",
@@ -1660,6 +1661,7 @@
     "checkout_title": "Pedido",
     "pay": "Pagar",
     "checkout_error": "No se pudo iniciar el pago",
+    "checkout_timeout": "El servidor no responde. Inténtalo de nuevo en un momento; si ya recibiste el correo del pedido, lo encontrarás en Mis pedidos.",
     "order_success_title": "¡Gracias!",
     "order_success_desc": "Estamos procesando tu pedido. Te enviaremos una confirmación por correo.",
     "back_to_shop": "Volver a la tienda",
@@ -1992,7 +1994,10 @@
     "vault_error_retry": "Intentar de nuevo",
     "vault_error_discard": "Borrar y empezar de nuevo",
     "vault_error_discard_confirm": "Tu preparación actual se borrará de forma permanente y empezarás con una vacía. Tu PIN y los demás espejos se mantienen.",
-    "bio_failed": "No se pudo desbloquear con biometría. Usa tu PIN."
+    "bio_failed": "No se pudo desbloquear con biometría. Usa tu PIN.",
+    "prep_title": "Lo que quiero confesar",
+    "prep_empty": "Todavía no has marcado ni anotado nada en el examen. Las preguntas marcadas y las notas aparecerán aquí en una sola tarjeta, para que no tengas que cambiar de página delante del sacerdote.",
+    "storage_error": "No se pudo abrir el almacenamiento cifrado. No se ha borrado nada; inténtalo de nuevo."
   },
   "creators_title": "Creadores",
   "sponsors_title": "Nos apoyan",
@@ -2066,5 +2071,38 @@
   },
   "error_loading": "No se pudo cargar el contenido. Inténtalo de nuevo.",
   "news_empty": "Todavía no hay novedades.",
-  "notes": "Notas"
+  "notes": "Notas",
+  "share_image": {
+    "title": "Compartir como imagen",
+    "share": "Compartir imagen",
+    "photo": "Foto de fondo",
+    "no_photo": "Sin foto",
+    "edit": "Editar texto",
+    "restore": "Texto original",
+    "edit_hint": "Solo cambia el texto de la imagen, no la lectio en la aplicación.",
+    "apply": "Aplicar",
+    "overlay": "Oscurecer",
+    "text": "Texto",
+    "reference": "Cita",
+    "reset": "Restablecer",
+    "own_photo": "Tu foto",
+    "style_dark": "Oscuro",
+    "style_panel": "Panel claro",
+    "panel": "Panel"
+  },
+  "bible_module": {
+    "offline_audio_title": "Escuchar sin conexión",
+    "offline_audio_hint": "Descarga un libro en tu teléfono y escúchalo sin conexión. Un capítulo suele ocupar 1–3 MB, mejor con Wi-Fi.",
+    "offline_audio_download": "Descargar {}",
+    "offline_audio_update": "Comprobar y completar",
+    "offline_audio_progress": "Capítulo {} de {}",
+    "offline_audio_have": "Descargado: {} capítulos · {} MB",
+    "offline_audio_not_yet": "Aún no descargado",
+    "offline_audio_cancel": "Detener",
+    "offline_audio_downloaded": "Otros libros descargados ({} MB en total)",
+    "offline_audio_nothing": "Este libro aún no tiene audio.",
+    "offline_audio_no_internet": "Para descargar hace falta internet. Inténtalo de nuevo con conexión.",
+    "offline_audio_open": "Escuchar sin conexión",
+    "audio_offline": "Estás sin conexión. Este capítulo no está descargado: puedes descargar el libro para escucharlo sin conexión en los ajustes de visualización."
+  }
 }

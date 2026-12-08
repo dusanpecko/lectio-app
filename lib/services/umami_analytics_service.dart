@@ -162,14 +162,16 @@ class UmamiAnalyticsService {
 
       final body = jsonEncode({'payload': payload, 'type': type});
 
-      final response = await http.post(
-        uri,
-        headers: {
-          'Content-Type': 'application/json',
-          'User-Agent': _userAgent ?? 'LectioApp',
-        },
-        body: body,
-      );
+      final response = await http
+          .post(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'User-Agent': _userAgent ?? 'LectioApp',
+            },
+            body: body,
+          )
+          .timeout(const Duration(seconds: 10));
 
       appLogger.d('📤 Umami Request: $uri');
       appLogger.d('📤 Payload: $body');

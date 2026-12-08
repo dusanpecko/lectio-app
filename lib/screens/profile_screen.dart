@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+
+import '../shared/app_entry.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
@@ -441,10 +443,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) {
         setState(() {
           _subscriptionPayments = (data as List)
-              .map((e) => (
-                    date: DateTime.parse(e['created_at'] as String),
-                    amount: (e['amount'] as num).toDouble(),
-                  ))
+              .map(
+                (e) => (
+                  date: DateTime.parse(e['created_at'] as String),
+                  amount: (e['amount'] as num).toDouble(),
+                ),
+              )
               .toList();
         });
       }
@@ -462,7 +466,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .map((b) => (date: b.transactionDate, amount: b.amount)),
     ];
     if (all.isEmpty) return null;
-    final since = all.map((p) => p.date).reduce((a, b) => a.isBefore(b) ? a : b);
+    final since = all
+        .map((p) => p.date)
+        .reduce((a, b) => a.isBefore(b) ? a : b);
     final total = all.fold<double>(0, (sum, p) => sum + p.amount);
     return (since: since, total: total, count: all.length);
   }
@@ -1026,9 +1032,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       await CredentialsService.instance.clearCredentials();
     } catch (_) {}
-    if (mounted) {
-      Navigator.popUntil(context, (route) => route.isFirst);
-    }
+    if (mounted) AppEntry.leave(context);
   }
 
   Future<void> downloadUserData() async {
@@ -1181,13 +1185,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final backendUrl =
           dotenv.env['NEXT_PUBLIC_BACKEND_URL'] ?? 'https://www.lectio.one';
 
-      final response = await http.delete(
-        Uri.parse('$backendUrl/api/user/delete-account'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-      );
+      final response = await http
+          .delete(
+            Uri.parse('$backendUrl/api/user/delete-account'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 60));
 
       if (response.statusCode != 200 && response.statusCode != 207) {
         final errorData = jsonDecode(response.body);
@@ -1206,9 +1212,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       if (mounted) {
         // Presmeruj na login obrazovku
-        Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+        final messenger = ScaffoldMessenger.of(context);
+        AppEntry.leave(context);
 
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
             content: Text(
               isPartial

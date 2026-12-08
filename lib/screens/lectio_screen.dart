@@ -1,4 +1,5 @@
 import '../services/lectio_audio_mode.dart';
+import '../services/app_activity_service.dart';
 import 'dart:math';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -36,8 +37,10 @@ import '../widgets/brand_loading.dart';
 import '../widgets/home_v2/daily_podcast_card.dart';
 import '../widgets/home_v2/home_v2_tokens.dart';
 import '../widgets/lectio_v2/lectio_step_card.dart';
+import '../widgets/share_image/share_image_sheet.dart';
 import 'lectio_reader_screen.dart';
 import 'note_detail_screen.dart';
+import '../services/hero_image_service.dart';
 import 'settings_screen.dart';
 
 /// Prémiový Lectio screen (v2) — popri pôvodnom [LectioScreen].
@@ -65,16 +68,8 @@ class LectioScreen extends StatefulWidget {
 }
 
 class _LectioScreenState extends State<LectioScreen> with RouteAware {
-  static const List<String> _heroImages = [
-    'assets/images/slide0.webp',
-    'assets/images/slide1.webp',
-    'assets/images/slide2.webp',
-    'assets/images/slide3.webp',
-    'assets/images/slide4.webp',
-    'assets/images/slide5.webp',
-  ];
-  late final String _heroImage =
-      _heroImages[Random().nextInt(_heroImages.length)];
+  // Obrázok hore — sady podľa obdobia zo servera, inak vstavané (11.3.1).
+  late final ImageProvider _heroImage = HeroImageService.instance.pick();
 
   late DateTime _date = widget.selectedDate ?? DateTime.now();
 
@@ -122,6 +117,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
 
   @override
   void dispose() {
+    AppActivityService.instance.setLectioVisible(false);
     appRouteObserver.unsubscribe(this);
     WakelockPlus.disable();
     _pageController.dispose();
@@ -225,6 +221,8 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
     if (route is PageRoute) appRouteObserver.subscribe(this, route);
     if (!_loaded) {
       _loaded = true;
+      // 11.3.1: čas čítania lectia (vrátane čítačky na celú obrazovku nad ním)
+      AppActivityService.instance.setLectioVisible(true);
       _load();
       _checkAdmin();
       _loadSupporter();
@@ -802,7 +800,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
       context,
     ).push(MaterialPageRoute(builder: (_) => NoteDetailScreen(note: note)));
     // Poznámku mohol upraviť alebo zmazať → stav záložky znova z DB.
-    if (mounted) _loadSavedNote();
+    if (mounted) await _loadSavedNote();
   }
 
   bool _requireLogin() {
@@ -821,9 +819,9 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
 
   static const _noteRule = '────────────';
 
-  ({String key, String header, String text})? get _currentNotePart =>
-      _currentPage < _slideNoteParts.length
-      ? _slideNoteParts[_currentPage]
+  ({String key, String header, String text})? _notePartAt(int index) =>
+      index >= 0 && index < _slideNoteParts.length
+      ? _slideNoteParts[index]
       : null;
 
   /// Krok už v poznámke je (nadpis + začiatok textu), druhýkrát sa nepridá.
@@ -836,10 +834,13 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
     return ((note['content'] as String?) ?? '').contains('${part.header}\n$head');
   }
 
-  bool get _isCurrentSaved {
+  bool get _isCurrentSaved => _isSavedAt(_currentPage);
+
+  /// Slide [index] už je v poznámke dňa (karta aj celoobrazovková čítačka).
+  bool _isSavedAt(int index) {
     final note = _savedNote;
     if (note == null) return false;
-    final part = _currentNotePart;
+    final part = _notePartAt(index);
     return part == null || _noteHasPart(note, part);
   }
 
@@ -847,14 +848,18 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
   /// poznámky dňa (názov kroku, text, čiara — pod ňu vlastná myšlienka) a
   /// otvorí poznámku. Jedna poznámka na deň; text sa kopíruje, ostane teda
   /// aj po skončení obsahového okna.
-  Future<void> _saveWord() async {
+  ///
+  /// [index] = slide (celoobrazovková čítačka, 11.3.1), inak aktuálny slide.
+  /// Future skončí až po zatvorení poznámky — čítačka potom obnoví ikonu.
+  Future<void> _saveWord([int? index]) async {
     if (!_requireLogin() || _data == null || _savingWord) return;
-    final part = _currentNotePart;
+    final part = _notePartAt(index ?? _currentPage);
     final note = _savedNote;
     if (note != null && (part == null || _noteHasPart(note, part))) {
-      _openNote(note);
+      await _openNote(note);
       return;
     }
+    Future<void>? opened;
     setState(() => _savingWord = true);
     try {
       final client = Supabase.instance.client;
@@ -894,7 +899,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
         'lectio_word_saved',
         eventData: {'language': _locale, 'step': part?.key ?? 'gospel'},
       );
-      _openNote(row);
+      opened = _openNote(row);
     } catch (e) {
       appLogger.w('⚠️ Uloženie slova zlyhalo ($e)');
       if (mounted) {
@@ -905,6 +910,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
     } finally {
       if (mounted) setState(() => _savingWord = false);
     }
+    await opened;
   }
 
   void _addNote() {
@@ -1075,6 +1081,8 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
         builder: (_) => LectioReaderScreen(
           steps: List.of(_readerSteps),
           initialIndex: index,
+          isSaved: _data == null ? null : _isSavedAt,
+          onSaveWord: _data == null ? null : _saveWord,
           onIndexChanged: (i) {
             lastIndex = i;
             if (i == _readerSteps.length - 1 && mounted) {
@@ -1147,6 +1155,16 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
           language: _locale,
           onExpand: () => _openReader(readerIndex),
           onReport: () => _reportError(audioField, tr(labelKey), text),
+          // 11.3.1: prosba a actio ako obrázok s fotkou (FB/IG štýl)
+          onShareImage: labelKey == 'prosba' || labelKey == 'actio'
+              ? () => showShareImageSheet(
+                  context,
+                  text: text,
+                  label: tr(labelKey),
+                  reference: suradnice.isNotEmpty ? suradnice : null,
+                  filePrefix: 'lectio-$labelKey',
+                )
+              : null,
           // Admin in-app editácia
           isAdmin: _isAdmin,
           sourceId: sourceId,
@@ -1368,8 +1386,8 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
             borderRadius: const BorderRadius.vertical(
               bottom: Radius.circular(HomeV2.radius + 6),
             ),
-            child: Image.asset(
-              _heroImage,
+            child: Image(
+              image: _heroImage,
               fit: BoxFit.cover,
               alignment: Alignment.topCenter,
               errorBuilder: (_, _, _) =>

@@ -79,6 +79,7 @@ import 'prayers_screen.dart';
 import 'rosary_screen.dart';
 import 'settings_screen.dart';
 import 'spiritual_exercise_detail_screen.dart';
+import '../services/hero_image_service.dart';
 import 'stations_of_cross_screen.dart';
 
 /// Prémiový HomeScreen (v2) — nová verzia popri pôvodnom [HomeScreen].
@@ -91,18 +92,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  // Hero obrázky — rotujú (náhodný pri každom spustení).
-  static const List<String> _heroImages = [
-    'assets/images/slide0.webp',
-    'assets/images/slide1.webp',
-    'assets/images/slide2.webp',
-    'assets/images/slide3.webp',
-    'assets/images/slide4.webp',
-    'assets/images/slide5.webp',
-  ];
-
-  late final String _heroImage =
-      _heroImages[Random().nextInt(_heroImages.length)];
+  // Hero obrázok — náhodný pri spustení; sady podľa liturgického obdobia
+  // zo servera, inak vstavané (11.3.1, HeroImageService).
+  late final ImageProvider _heroImage = HeroImageService.instance.pick();
 
   // Kotva date-selectora — VŽDY aktuálny dnešok (getter, nie uložená hodnota).
   // Fix 4.7.2026: `final _selectedDate = DateTime.now()` zamrzol na dni mountu —
@@ -157,6 +149,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _isOffline = false;
   final Set<String> _cachedDates = {};
   StreamSubscription<bool>? _connSub;
+  StreamSubscription<AuthState>? _authSub;
+  String? _authUserId;
 
   bool _dataLoaded = false;
   String? _lastLocale;
@@ -192,6 +186,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
     _checkHeroNudges();
     _initConnectivity();
+    // Home ostáva pri prechode hosť → prihlásenie (audit F03) — profil,
+    // podporovateľ, dokumenty a admin sa musia načítať pre nový účet.
+    try {
+      _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+        final uid = data.session?.user.id;
+        if (uid == _authUserId) return;
+        _authUserId = uid;
+        if (mounted && _dataLoaded) _loadAll();
+      });
+      _authUserId = Supabase.instance.client.auth.currentUser?.id;
+    } catch (_) {}
     _loadPotulkyDemoState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _maybeStartCoachMarks();
@@ -232,6 +237,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _connSub?.cancel();
+    _authSub?.cancel();
     _showcase?.unregister();
     _featuredController.dispose();
     super.dispose();
@@ -1286,7 +1292,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       HomeHeroSection(
-                        imageAsset: _heroImage,
+                        image: _heroImage,
                         avatarUrl: _avatarUrl,
                         supportTier: _supportTier,
                         floatingBadge: _isOffline ? null : _buildHeroBadge(),
@@ -1367,7 +1373,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 isLoading: _loadingNews,
                                 onArticleTap: (article) => _push(
                                   NewsDetailScreen(newsData: article),
-                                  '/news-detail',
+                                  '/news/${article['id']}',
                                 ),
                                 onSeeAll: () =>
                                     _push(const NewsListScreen(), '/news-list'),

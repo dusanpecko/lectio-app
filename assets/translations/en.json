@@ -482,6 +482,7 @@
   "intention_motivation": "Add intention",
   "login_required_title": "Sign-in required",
   "login_required_message": "You must sign in to like this.",
+  "intention_login_message": "Please sign in to add a prayer request or mark that you prayed.",
   "send_comment": "Send comment",
   "confirm": "Confirmation",
   "delete_comment_confirm": "Are you sure you want to delete this comment?",
@@ -1660,6 +1661,7 @@
     "checkout_title": "Checkout",
     "pay": "Pay",
     "checkout_error": "Couldn't start payment",
+    "checkout_timeout": "The server is not responding. Please try again shortly — if you already received an order e-mail, you will find it in My orders.",
     "order_success_title": "Thank you!",
     "order_success_desc": "We're processing your order. We'll email you a confirmation.",
     "back_to_shop": "Back to shop",
@@ -1992,7 +1994,10 @@
     "vault_error_retry": "Try again",
     "vault_error_discard": "Delete and start over",
     "vault_error_discard_confirm": "Your preparation so far will be permanently deleted and you will start with an empty one. Your PIN and other mirrors stay intact.",
-    "bio_failed": "Biometric unlock failed. Please use your PIN."
+    "bio_failed": "Biometric unlock failed. Please use your PIN.",
+    "prep_title": "What I want to confess",
+    "prep_empty": "You have not marked or noted anything in the examination yet. Checked questions and notes will appear here on one card, so you do not need to switch pages in front of the priest.",
+    "storage_error": "The encrypted storage could not be opened right now. Nothing was deleted – please try again."
   },
   "creators_title": "Creators",
   "sponsors_title": "Our Supporters",
@@ -2136,7 +2141,7 @@
     "audio_support": "Support lectio.one",
     "audio_missing": "Audio for this chapter is still being prepared.",
     "audio_error": "Could not start the audio. Please try again.",
-    "audio_offline": "You are offline. Audio needs an internet connection.",
+    "audio_offline": "You are offline. This chapter is not downloaded – you can download the book for offline listening in display settings.",
     "image_title": "Share as image",
     "pray_title": "Pray with this text",
     "pray_steps": {
@@ -2157,7 +2162,19 @@
     },
     "now_playing": "Listening to Scripture",
     "stop_audio": "Stop",
-    "open_chapter": "Open chapter"
+    "open_chapter": "Open chapter",
+    "offline_audio_title": "Listen offline",
+    "offline_audio_hint": "Download a book to your phone and listen without a connection. A chapter is usually 1–3 MB, so Wi-Fi is best.",
+    "offline_audio_download": "Download {}",
+    "offline_audio_update": "Check and complete",
+    "offline_audio_progress": "Chapter {} of {}",
+    "offline_audio_have": "Downloaded: {} chapters · {} MB",
+    "offline_audio_not_yet": "Not downloaded yet",
+    "offline_audio_cancel": "Stop",
+    "offline_audio_downloaded": "Other downloaded books ({} MB total)",
+    "offline_audio_nothing": "There is no audio for this book yet.",
+    "offline_audio_no_internet": "Downloading needs the internet. Please try again when connected.",
+    "offline_audio_open": "Listen offline"
   },
   "potulky": {
     "title": "Bible Wanderings",
@@ -2207,5 +2224,23 @@
   },
   "error_loading": "The content could not be loaded. Please try again.",
   "news_empty": "There is no news yet.",
-  "notes": "Notes"
+  "notes": "Notes",
+  "share_image": {
+    "title": "Share as image",
+    "share": "Share image",
+    "photo": "Background photo",
+    "no_photo": "No photo",
+    "edit": "Edit text",
+    "restore": "Original text",
+    "edit_hint": "This only changes the text on the image, not the lectio in the app.",
+    "apply": "Apply",
+    "overlay": "Overlay",
+    "text": "Text",
+    "reference": "Reference",
+    "reset": "Reset",
+    "own_photo": "Your photo",
+    "style_dark": "Dark",
+    "style_panel": "Light panel",
+    "panel": "Panel"
+  }
 }

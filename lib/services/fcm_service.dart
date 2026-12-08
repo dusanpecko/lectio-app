@@ -46,7 +46,7 @@ Future<void> _showLocalNotification(RemoteMessage message) async {
     final plugin = FlutterLocalNotificationsPlugin();
     await plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/launcher_icon'),
+        android: AndroidInitializationSettings('@drawable/ic_stat_lectio'),
         iOS: DarwinInitializationSettings(),
       ),
     );
@@ -59,7 +59,7 @@ Future<void> _showLocalNotification(RemoteMessage message) async {
           importance: Importance.high,
           priority: Priority.high,
           ticker: 'ticker',
-          icon: '@mipmap/launcher_icon',
+          icon: '@drawable/ic_stat_lectio',
         );
 
     const DarwinNotificationDetails iOSPlatformChannelSpecifics =
@@ -167,7 +167,7 @@ class FcmService {
             importance: Importance.high,
             priority: Priority.high,
             ticker: 'ticker',
-            icon: '@mipmap/launcher_icon',
+            icon: '@drawable/ic_stat_lectio',
             number: 1,
           );
 

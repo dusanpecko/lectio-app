@@ -40,10 +40,16 @@ class NotificationAPI {
       return _getMockNotificationPreferences();
     }
 
+    // Cache patrí konkrétnemu účtu (audit F06) — po prepnutí účtu sa
+    // nesmú ukázať nastavenia predošlého.
+    final cacheUserId = _supabase.auth.currentUser?.id;
+
     // Try cache first (unless force refresh)
-    if (!forceRefresh) {
+    if (!forceRefresh && cacheUserId != null) {
       final cacheAge = await NotificationPreferencesCache.getCacheAge();
-      final cached = await NotificationPreferencesCache.getCachedPreferences();
+      final cached = await NotificationPreferencesCache.getCachedPreferences(
+        userId: cacheUserId,
+      );
 
       if (cached != null) {
         _logger.i(
@@ -92,7 +98,10 @@ class NotificationAPI {
       );
 
       // Cache the result
-      await NotificationPreferencesCache.cachePreferences(responseData);
+      await NotificationPreferencesCache.cachePreferences(
+        responseData,
+        userId: userId,
+      );
       _logger.i(
         '✅ Fetched ${topics.length} topics and ${preferences.length} preferences from Supabase',
       );
@@ -105,7 +114,11 @@ class NotificationAPI {
       );
 
       // Try to return cached data as fallback
-      final cached = await NotificationPreferencesCache.getCachedPreferences();
+      final cached = cacheUserId == null
+          ? null
+          : await NotificationPreferencesCache.getCachedPreferences(
+              userId: cacheUserId,
+            );
       if (cached != null) {
         _logger.w('⚠️ Using stale cache due to error');
         return cached;
@@ -411,29 +424,37 @@ class NotificationApiException implements Exception {
 class NotificationPreferencesCache {
   static const String _cacheKey = 'notification_preferences_cache';
   static const String _cacheTimeKey = 'notification_preferences_cache_time';
+  static const String _cacheUserKey = 'notification_preferences_cache_user';
   // Cache je platná 5 minút - potom sa automaticky obnoví z API
   static const Duration _cacheValidDuration = Duration(minutes: 5);
   static final _logger = appLogger;
 
   /// Uloží preferences do cache
   static Future<void> cachePreferences(
-    NotificationPreferencesResponse preferences,
-  ) async {
+    NotificationPreferencesResponse preferences, {
+    required String userId,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final jsonString = jsonEncode(preferences.toJson());
 
       await prefs.setString(_cacheKey, jsonString);
       await prefs.setInt(_cacheTimeKey, DateTime.now().millisecondsSinceEpoch);
+      await prefs.setString(_cacheUserKey, userId);
     } catch (e) {
       _logger.w('Failed to cache preferences: $e');
     }
   }
 
   /// Načíta preferences z cache ak sú platné
-  static Future<NotificationPreferencesResponse?> getCachedPreferences() async {
+  /// Len pre účet [userId] — cache iného účtu (alebo zo starej verzie bez
+  /// údaja o účte) sa ignoruje.
+  static Future<NotificationPreferencesResponse?> getCachedPreferences({
+    required String userId,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString(_cacheUserKey) != userId) return null;
       final jsonString = prefs.getString(_cacheKey);
       final cacheTime = prefs.getInt(_cacheTimeKey);
 
@@ -458,6 +479,7 @@ class NotificationPreferencesCache {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_cacheKey);
       await prefs.remove(_cacheTimeKey);
+      await prefs.remove(_cacheUserKey);
     } catch (e) {
       _logger.w('Failed to clear preferences cache: $e');
     }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'auth_screen.dart';
 import 'intention_submit_screen.dart';
 import '../shared/app_spacing.dart';
 import '../widgets/home_v2/home_v2_tokens.dart';
@@ -59,23 +60,19 @@ class _IntentionsListScreenState extends State<IntentionsListScreen> {
 
     try {
       final user = Supabase.instance.client.auth.currentUser;
-      if (user == null) {
-        if (mounted) {
-          setState(() => isLoading = false);
-        }
-        return;
+      currentUserId = user?.id;
+      role = null;
+
+      if (user != null) {
+        final userData = await Supabase.instance.client
+            .from('users')
+            .select('role')
+            .eq('id', user.id)
+            .maybeSingle();
+
+        if (!mounted) return;
+        role = userData?['role'] as String?;
       }
-
-      currentUserId = user.id;
-
-      final userData = await Supabase.instance.client
-          .from('users')
-          .select('role')
-          .eq('id', user.id)
-          .maybeSingle();
-
-      if (!mounted) return;
-      role = userData?['role'] as String?;
 
       // Optimalizovaný dopyt s JOIN pre načítanie prayer dát naraz
       List<Map<String, dynamic>> res;
@@ -87,6 +84,19 @@ class _IntentionsListScreenState extends State<IntentionsListScreen> {
                 *,
                 intention_prayers(user_id)
               ''')
+              .order('created_at', ascending: false),
+        );
+      } else if (currentUserId == null) {
+        // Neprihlásený vidí len schválené verejné úmysly
+        res = List<Map<String, dynamic>>.from(
+          await Supabase.instance.client
+              .from('intentions')
+              .select('''
+                *,
+                intention_prayers(user_id)
+              ''')
+              .eq('is_public', true)
+              .eq('approved', true)
               .order('created_at', ascending: false),
         );
       } else {
@@ -179,8 +189,56 @@ class _IntentionsListScreenState extends State<IntentionsListScreen> {
     }
   }
 
+  bool _requireLogin() {
+    if (Supabase.instance.client.auth.currentUser != null) return true;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: HomeV2.card(ctx),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(HomeV2.radius),
+        ),
+        title: Text('login_required_title'.tr()),
+        content: Text('intention_login_message'.tr()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              'cancel'.tr(),
+              style: TextStyle(color: HomeV2.textMuted(ctx)),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: HomeV2.primary,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.full),
+              ),
+            ),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const AuthScreen(),
+                  settings: const RouteSettings(name: '/auth'),
+                ),
+              );
+              if (mounted) fetchRoleAndIntentions();
+            },
+            child: Text('login'.tr()),
+          ),
+        ],
+      ),
+    );
+    return false;
+  }
+
   Future<void> onPrayed(int intentionId) async {
     if (!mounted) return;
+    if (!_requireLogin()) return;
 
     HapticFeedback.lightImpact();
     // Optimistic update - okamžite aktualizujeme UI
@@ -247,6 +305,7 @@ class _IntentionsListScreenState extends State<IntentionsListScreen> {
   }
 
   Future<void> _openSubmit({Map<String, dynamic>? existing}) async {
+    if (!_requireLogin()) return;
     final result = await Navigator.push(
       context,
       MaterialPageRoute(

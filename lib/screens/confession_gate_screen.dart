@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../models/confession_mirror.dart';
 import '../services/confession_service.dart';
 import '../services/confession_vault_service.dart';
+import '../utils/app_logger.dart';
 import '../shared/app_spacing.dart';
 import '../widgets/confession_privacy_sheet.dart';
 import '../widgets/home_v2/home_v2_tokens.dart';
@@ -39,6 +40,10 @@ class _ConfessionGateScreenState extends State<ConfessionGateScreen> {
   String? _error;
   bool _busy = false;
 
+  /// Úložisko (Keychain/Keystore) pri otvorení zlyhalo — ukáž „Skúsiť znova“
+  /// namiesto nekonečného načítavania (audit F09).
+  bool _initFailed = false;
+
   /// Brána sa nahrádza spovednou obrazovkou → ochranu obrazovky NEvypínať,
   /// preberá ju [ConfessionScreen] (audit 29. 11., F02).
   bool _handedOver = false;
@@ -70,9 +75,16 @@ class _ConfessionGateScreenState extends State<ConfessionGateScreen> {
   }
 
   Future<void> _init() async {
-    final setUp = await _vault.isSetUp();
-    final bioAvail = await _vault.canUseBiometrics();
-    final bioEnabled = await _vault.isBiometricEnabled();
+    final bool setUp, bioAvail, bioEnabled;
+    try {
+      setUp = await _vault.isSetUp();
+      bioAvail = await _vault.canUseBiometrics();
+      bioEnabled = await _vault.isBiometricEnabled();
+    } catch (e) {
+      appLogger.w('Confession gate init: $e');
+      if (mounted) setState(() => _initFailed = true);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _mode = setUp ? _GateMode.unlock : _GateMode.setup;
@@ -113,10 +125,21 @@ class _ConfessionGateScreenState extends State<ConfessionGateScreen> {
       _busy = true;
       _error = null;
     });
-    await _vault.setupPin(
-      pin,
-      enableBiometrics: _bioAvailable && _enableBioOnSetup,
-    );
+    try {
+      await _vault.setupPin(
+        pin,
+        enableBiometrics: _bioAvailable && _enableBioOnSetup,
+      );
+    } catch (e) {
+      appLogger.w('Confession setup PIN: $e');
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = 'confession.storage_error'.tr();
+        });
+      }
+      return;
+    }
     if (mounted) _enter();
   }
 
@@ -127,7 +150,19 @@ class _ConfessionGateScreenState extends State<ConfessionGateScreen> {
       _busy = true;
       _error = null;
     });
-    final ok = await _vault.unlockWithPin(pin);
+    bool ok;
+    try {
+      ok = await _vault.unlockWithPin(pin);
+    } catch (e) {
+      appLogger.w('Confession unlock: $e');
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = 'confession.storage_error'.tr();
+        });
+      }
+      return;
+    }
     if (!mounted) return;
     if (ok) {
       _enter();
@@ -206,8 +241,30 @@ class _ConfessionGateScreenState extends State<ConfessionGateScreen> {
       backgroundColor: HomeV2.background(context),
       body: SafeArea(
         child: _mode == _GateMode.loading
-            ? const Center(
-                child: CircularProgressIndicator(color: HomeV2.primary),
+            ? Center(
+                child: _initFailed
+                    ? Padding(
+                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'confession.storage_error'.tr(),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: HomeV2.textDark(context)),
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+                            OutlinedButton(
+                              onPressed: () {
+                                setState(() => _initFailed = false);
+                                _init();
+                              },
+                              child: Text('confession.vault_error_retry'.tr()),
+                            ),
+                          ],
+                        ),
+                      )
+                    : const CircularProgressIndicator(color: HomeV2.primary),
               )
             : ListView(
                 padding: const EdgeInsets.all(AppSpacing.xl),

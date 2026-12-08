@@ -411,7 +411,7 @@ class NotificationController {
     nav.push(
       MaterialPageRoute(
         builder: (_) => NewsDetailScreen(newsData: article),
-        settings: const RouteSettings(name: '/news-detail'),
+        settings: RouteSettings(name: '/news/${article['id']}'),
       ),
     );
   }

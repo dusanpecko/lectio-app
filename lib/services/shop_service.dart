@@ -61,9 +61,9 @@ class ShopService {
   /// Verejná konfigurácia checkoutu (dostupnosť dobierky + príplatok).
   Future<({bool codEnabled, double codFee})> fetchCheckoutConfig() async {
     try {
-      final res = await http.get(
-        Uri.parse('$_baseUrl/api/shop/checkout-config'),
-      );
+      final res = await http
+          .get(Uri.parse('$_baseUrl/api/shop/checkout-config'))
+          .timeout(const Duration(seconds: 10));
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       return (
         codEnabled: data['codEnabled'] == true,
@@ -82,21 +82,26 @@ class ShopService {
     bool test = false,
   }) async {
     final token = Supabase.instance.client.auth.currentSession?.accessToken;
-    final res = await http.post(
-      Uri.parse('$_baseUrl/api/checkout/products'),
-      headers: {
-        'Content-Type': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      },
-      body: jsonEncode({
-        'items': items,
-        'shippingAddress': shippingAddress,
-        'platform': 'mobile',
-        'paymentMethod': paymentMethod,
-        'companyBilling': ?companyBilling,
-        if (test) 'test': true,
-      }),
-    );
+    final res = await http
+        .post(
+          Uri.parse('$_baseUrl/api/checkout/products'),
+          headers: {
+            'Content-Type': 'application/json',
+            if (token != null) 'Authorization': 'Bearer $token',
+          },
+          body: jsonEncode({
+            'items': items,
+            'shippingAddress': shippingAddress,
+            'platform': 'mobile',
+            'paymentMethod': paymentMethod,
+            'companyBilling': ?companyBilling,
+            if (test) 'test': true,
+          }),
+          // Bez timeoutu by tlačidlo „Zaplatiť" točilo donekonečna (audit F10).
+          // Neopakujeme automaticky — server mohol objednávku už vytvoriť; nová
+          // nezaplatená objednávka po ručnom opakovaní je neškodná (expiruje).
+        )
+        .timeout(const Duration(seconds: 30));
 
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     // Úspech: Mollie (url), dobierka (cod — bez presmerovania) alebo test.
@@ -105,7 +110,8 @@ class ShopService {
       return data;
     }
     throw Exception(
-        (data['error'] ?? data['message'] ?? 'Checkout zlyhal').toString());
+      (data['error'] ?? data['message'] ?? 'Checkout zlyhal').toString(),
+    );
   }
 
   /// Aktívne kategórie produktov (na filter v shope). Pri chybe vráti prázdne.
@@ -143,10 +149,12 @@ class ShopService {
       final list = (data['tiers'] as List?) ?? const [];
       final tiers = list
           .whereType<Map>()
-          .map((m) => ShippingTier(
-                (m['min_items'] as num?)?.toInt() ?? 0,
-                (m['percent'] as num?)?.toInt() ?? 0,
-              ))
+          .map(
+            (m) => ShippingTier(
+              (m['min_items'] as num?)?.toInt() ?? 0,
+              (m['percent'] as num?)?.toInt() ?? 0,
+            ),
+          )
           .where((t) => t.minItems > 0)
           .toList();
       _cachedTiers = tiers.isEmpty ? kDefaultShippingTiers : tiers;
@@ -177,10 +185,12 @@ class ShopService {
   Future<List<ShopOrder>> fetchMyOrders() async {
     final token = Supabase.instance.client.auth.currentSession?.accessToken;
     if (token == null) return [];
-    final res = await http.get(
-      Uri.parse('$_baseUrl/api/shop/my-orders'),
-      headers: {'Authorization': 'Bearer $token'},
-    ).timeout(const Duration(seconds: 12));
+    final res = await http
+        .get(
+          Uri.parse('$_baseUrl/api/shop/my-orders'),
+          headers: {'Authorization': 'Bearer $token'},
+        )
+        .timeout(const Duration(seconds: 12));
     if (res.statusCode != 200) {
       throw Exception('Načítanie objednávok zlyhalo (${res.statusCode})');
     }

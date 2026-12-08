@@ -53,16 +53,16 @@ class _NotesListScreenState extends State<NotesListScreen> {
           .eq('user_id', userId)
           .order('updated_at', ascending: false);
 
+      if (!mounted) return; // audit F09: rýchly odchod počas načítania
       setState(() {
         notes = List<Map<String, dynamic>>.from(response);
         filteredNotes = _applyQuery(notes, searchQuery);
         isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => isLoading = false);
-      if (mounted) {
-        _showSnack('${tr('note_load_error')}: $e', isError: true);
-      }
+      _showSnack('${tr('note_load_error')}: $e', isError: true);
     }
   }
 

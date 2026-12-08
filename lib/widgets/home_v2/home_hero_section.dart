@@ -10,7 +10,7 @@ import 'home_v2_tokens.dart';
 /// rámik podľa podpory) a zvonček, logo v strede horného riadku. Voliteľný
 /// plávajúci badge (dotazník/podpora) v strede cez obrázok.
 class HomeHeroSection extends StatelessWidget {
-  final String imageAsset;
+  final ImageProvider image;
   final String? avatarUrl;
 
   /// Tier aktívneho predplatného (`founder`/`patron`/…) alebo `null`.
@@ -26,7 +26,7 @@ class HomeHeroSection extends StatelessWidget {
 
   const HomeHeroSection({
     super.key,
-    required this.imageAsset,
+    required this.image,
     this.avatarUrl,
     this.supportTier,
     this.floatingBadge,
@@ -51,8 +51,8 @@ class HomeHeroSection extends StatelessWidget {
           // Obrázok na pozadí
           ClipRRect(
             borderRadius: const BorderRadius.vertical(bottom: bottomRadius),
-            child: Image.asset(
-              imageAsset,
+            child: Image(
+              image: image,
               fit: BoxFit.cover,
               alignment: Alignment.topCenter,
               // Dekoratívne pozadie — čítačka ho preskočí (nemá informačnú hodnotu).

@@ -174,7 +174,30 @@ class AudioDownloadService extends ChangeNotifier {
       _downloadedFiles.remove(url);
     }
 
-    // Nastavíme stav na downloading
+    // Rovnaká URL sa už sťahuje → počkaj na ten istý výsledok (audit F08:
+    // dva súbežné zápisy do jednej cesty).
+    final running = _inFlight[url];
+    if (running != null) return running;
+    final future = _download(url, dateKey: dateKey, trackKey: trackKey, onProgress: onProgress);
+    _inFlight[url] = future;
+    try {
+      return await future;
+    } finally {
+      _inFlight.remove(url);
+    }
+  }
+
+  final Map<String, Future<String?>> _inFlight = {};
+
+  /// Samotné stiahnutie (audit F08, 11.3.1): klient aj zápis sa zatvoria vždy,
+  /// sťahuje sa do `.part` a až po úspechu sa premenuje (prerušené sťahovanie
+  /// nenechá polovičný mp3), stream má časový limit.
+  Future<String?> _download(
+    String url, {
+    String? dateKey,
+    String? trackKey,
+    void Function(double progress)? onProgress,
+  }) async {
     _downloads[url] = AudioDownloadState(
       url: url,
       status: AudioDownloadStatus.downloading,
@@ -182,6 +205,9 @@ class AudioDownloadService extends ChangeNotifier {
     );
     notifyListeners();
 
+    final client = http.Client();
+    File? part;
+    IOSink? sink;
     try {
       final directory = await _getAudioDirectory();
       final fileName = _generateFileName(
@@ -193,20 +219,23 @@ class AudioDownloadService extends ChangeNotifier {
 
       appLogger.d('⬇️ Sťahujem audio: $trackKey → $fileName');
 
-      // Stiahni súbor s progress tracking
-      final request = http.Request('GET', Uri.parse(url));
-      final response = await http.Client().send(request);
+      final response = await client
+          .send(http.Request('GET', Uri.parse(url)))
+          .timeout(const Duration(seconds: 30));
 
       if (response.statusCode != 200) {
         throw HttpException('HTTP ${response.statusCode}', uri: Uri.parse(url));
       }
 
       final contentLength = response.contentLength ?? 0;
-      final file = File(filePath);
-      final sink = file.openWrite();
+      part = File('$filePath.part');
+      sink = part.openWrite();
 
       int received = 0;
-      await for (final chunk in response.stream) {
+      var lastPct = -1;
+      await for (final chunk in response.stream.timeout(
+        const Duration(seconds: 30),
+      )) {
         sink.add(chunk);
         received += chunk.length;
 
@@ -214,8 +243,10 @@ class AudioDownloadService extends ChangeNotifier {
           final progress = received / contentLength;
           _downloads[url] = _downloads[url]!.copyWith(progress: progress);
           onProgress?.call(progress);
-          // Notify menej často - každých 5%
-          if ((progress * 100).round() % 5 == 0) {
+          // Notify menej často — po 5 %
+          final pct = (progress * 20).floor();
+          if (pct != lastPct) {
+            lastPct = pct;
             notifyListeners();
           }
         }
@@ -223,8 +254,10 @@ class AudioDownloadService extends ChangeNotifier {
 
       await sink.flush();
       await sink.close();
+      sink = null;
+      await part.rename(filePath);
+      part = null;
 
-      // Úspech!
       _downloads[url] = AudioDownloadState(
         url: url,
         localPath: filePath,
@@ -249,6 +282,14 @@ class AudioDownloadService extends ChangeNotifier {
       );
       notifyListeners();
       return null;
+    } finally {
+      client.close();
+      try {
+        await sink?.close();
+      } catch (_) {}
+      try {
+        if (part != null && await part.exists()) await part.delete();
+      } catch (_) {}
     }
   }
 
