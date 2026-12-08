@@ -36,7 +36,7 @@
     "connect": "Pripojiť sa",
     "download_title": "Stiahnuť offline dáta",
     "download_7_days": "Stiahnuť na 7 dní",
-    "download_description_days": "Stiahni si Lectio Divina na nasledujúcich {} dní pre používanie bez internetu.",
+    "download_description_days": "Stiahnite si Lectio Divina na nasledujúcich {} dní pre používanie bez internetu.",
     "download_confirm_title": "Stiahnuť na 14 dní?",
     "download_confirm_body": "Texty a audio na 14 dní zaberú približne {} MB. Sťahovanie chvíľu potrvá, najlepšie cez Wi-Fi.",
     "download_confirm_ok": "Stiahnuť",
@@ -1102,7 +1102,7 @@
       "days_7": "7 dní",
       "days_7_desc": "Predvolené. Texty a audio na týždeň dopredu.",
       "days_14": "14 dní",
-      "days_14_desc": "Pre podporovateľov. Približne 560 MB, sťahuj cez Wi-Fi."
+      "days_14_desc": "Pre podporovateľov. Približne 560 MB, sťahujte cez Wi-Fi."
     },
     "lectio_audio": {
       "title": "Lectio audio",
@@ -1957,7 +1957,7 @@
     "setup_intro": "Vaša príprava je chránená spovedným tajomstvom: zostáva len v tomto zariadení, šifrovaná a prístupná len cez PIN. Nastavte si ho.",
     "unlock_intro": "Zadajte PIN pre prístup k svojej príprave.",
     "pin_new": "Nový PIN (4–6 číslic)",
-    "pin_confirm": "Zopakuj PIN",
+    "pin_confirm": "Zopakujte PIN",
     "pin_enter": "PIN",
     "pin_length": "PIN musí mať 4 až 6 číslic.",
     "pin_mismatch": "PIN-y sa nezhodujú.",
