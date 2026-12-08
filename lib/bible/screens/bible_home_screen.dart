@@ -110,7 +110,17 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
                   ),
                 ),
               ),
+              // Výber prekladu (Dušan 8. 12.: nie ako karta nad knihami,
+              // ale ozubené koliesko v hlavičke).
+              BibleHeroAction(
+                icon: Icons.settings_outlined,
+                tooltip: tr('bible_module.translation'),
+                onTap: meta == null
+                    ? null
+                    : () => showBibleTranslationSheet(context),
+              ),
             ],
+            subtitle: meta == null ? null : _translationSubtitle(context, meta),
           ),
           Expanded(
             child: meta == null
@@ -124,7 +134,6 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
                     ),
                     children: [
                       ..._shortcuts(context, meta),
-                      _translationRow(context, meta),
                       _offlineBanner(context),
                       const SizedBox(height: AppSpacing.lg),
                       BibleBookPicker(
@@ -240,7 +249,6 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
         ),
       );
     }
-    if (out.isNotEmpty) out.add(const SizedBox(height: AppSpacing.md));
     return out;
   }
 
@@ -248,54 +256,33 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
   Duration? _pausedAt(BiblePlace p) => BibleAudioQueue.instance
       .resumePositionFor(bibleAudioId(p.translation, p.book, p.chapter));
 
-  Widget _translationRow(BuildContext context, BibleMeta meta) {
+  /// Názov prekladu pod nadpisom — ťuknutím sa otvorí výber prekladu.
+  Widget _translationSubtitle(BuildContext context, BibleMeta meta) {
     final t = meta.translation(_repo.translation);
-    return Material(
-      color: HomeV2.card(context),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => showBibleTranslationSheet(context),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: 12,
+    final muted = HomeV2.textMuted(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => showBibleTranslationSheet(context),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              t?.name ?? _repo.translation,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, color: muted),
+            ),
           ),
-          child: Row(
-            children: [
-              Icon(Icons.translate_rounded, color: HomeV2.iconAccent(context)),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr('bible_module.translation'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: HomeV2.textMuted(context),
-                      ),
-                    ),
-                    Text(
-                      t?.name ?? _repo.translation,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: HomeV2.textDark(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (_repo.isDownloaded(_repo.translation))
-                Icon(
-                  Icons.offline_pin_rounded,
-                  size: 20,
-                  color: HomeV2.iconAccent(context),
-                ),
-              Icon(Icons.expand_more_rounded, color: HomeV2.textMuted(context)),
-            ],
-          ),
-        ),
+          if (_repo.isDownloaded(_repo.translation)) ...[
+            const SizedBox(width: 6),
+            Icon(
+              Icons.offline_pin_rounded,
+              size: 16,
+              color: HomeV2.iconAccent(context),
+            ),
+          ],
+        ],
       ),
     );
   }
