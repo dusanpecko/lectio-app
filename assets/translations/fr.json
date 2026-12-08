@@ -1593,7 +1593,7 @@
     "feat_quick_actions_desc": "Appuyez longuement sur l'icône de l'application pour accéder directement à la lectio du jour, à l'audio ou à l'ajout d'une intention.",
     "feat_share_app_title": "Partager l'application",
     "feat_share_app_desc": "Invitez un proche à prier : vous choisissez le texte de l'invitation et vous l'envoyez comme d'habitude.",
-    "prev_section": "Version 11.2.6",
+    "prev_section": "Version 11.3",
     "feat_voices_title": "Une ou deux voix",
     "feat_voices_desc": "Vous pouvez désormais écouter la Lectio avec une seule voix. Choisissez ce qui vous aide à prier ; vous pouvez le modifier à tout moment dans les Paramètres.",
     "video_button": "Voir une vidéo des nouveautés",
@@ -1601,7 +1601,15 @@
     "video_sound_on": "Avec le son",
     "video_sound_off": "Sans le son",
     "video_close": "Fermer",
-    "video_error": "La vidéo n'a pas pu être chargée. Veuillez vérifier votre connexion internet."
+    "video_error": "La vidéo n'a pas pu être chargée. Veuillez vérifier votre connexion internet.",
+    "feat_sepia_title": "Mode sépia",
+    "feat_sepia_desc": "Des tons chauds de papier, agréables pour lire, même le soir. Activez-le dans Paramètres → Thème de l’application.",
+    "feat_share_image_title": "Partager avec une photo",
+    "feat_share_image_desc": "Envoyez l’Actio ou une intention de prière sous forme d’image, avec une photo de notre galerie ou l’une des vôtres.",
+    "feat_reader_bookmark_title": "Signet aussi en plein écran",
+    "feat_reader_bookmark_desc": "Pendant la lecture de la Lectio en plein écran, vous pouvez enregistrer une étape dans la note du jour et y ajouter votre réflexion.",
+    "feat_confession_guide_title": "La préparation à la confession au même endroit",
+    "feat_confession_guide_desc": "Les péchés que vous cochez dans l’examen de conscience et vos notes sont réunis sur une seule carte dans le Guide de la confession. Ils restent uniquement sur votre téléphone, protégés par votre code PIN."
   },
   "app_update": {
     "force_title": "Mise à jour requise",

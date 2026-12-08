@@ -26,11 +26,17 @@ class OnboardingUpdateScreen extends StatefulWidget {
   /// Otvorené z Nastavení → O aplikácii (nie pri prvom štarte po update) —
   /// voľba hlasu sa v Umami zapíše so `source: about`.
   final bool fromAbout;
+
+  /// Verzia „Čo je nové“, ktorú používateľ videl naposledy (z preferences).
+  /// Voľba hlasu (11.3 = verzia 8) sa ukáže len tomu, kto ju ešte nevidel —
+  /// inak by sa v Umami `lectio_audio_choice` zapísala znova.
+  final int seenVersion;
   const OnboardingUpdateScreen({
     super.key,
     required this.onComplete,
     required this.onboardingVersion,
     this.fromAbout = false,
+    this.seenVersion = 0,
   });
 
   @override
@@ -38,21 +44,28 @@ class OnboardingUpdateScreen extends StatefulWidget {
 }
 
 class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
-  // Novinky AKTUÁLNEJ verzie (v11.3 — Vianoce 2026, darček: Biblia v SK)
+  // Novinky AKTUÁLNEJ verzie (v11.3.1 — december 2026)
   // — pri ďalšom update uprav (staré presuň pod oddeľovač do
   // [_featuresPrev], alebo ich vymeň úplne). Nezabudni zvýšiť
   // `kCurrentOnboardingVersion` v shared/onboarding_version.dart, inak sa obrazovka nikomu neukáže.
   static const _featuresNew = [
-    (icon: Icons.menu_book_rounded, key: 'bible'), // len SK
-    (icon: Icons.headphones_rounded, key: 'bible_audio'), // len SK
-    (icon: Icons.explore_rounded, key: 'potulky'), // len SK — ukážkový deň Abrahám
-    (icon: Icons.play_circle_rounded, key: 'audio_fix'),
+    (icon: Icons.auto_stories_rounded, key: 'sepia'),
+    (icon: Icons.download_for_offline_rounded, key: 'bible_offline'), // len SK
+    (icon: Icons.edit_note_rounded, key: 'bible_note'), // len SK
+    (icon: Icons.image_rounded, key: 'share_image'),
+    (icon: Icons.bookmark_rounded, key: 'reader_bookmark'),
+    (icon: Icons.lock_rounded, key: 'confession_guide'),
   ];
 
-  // Novinky predchádzajúcej verzie (v11.2.6 — Advent 2026) — pod oddeľovačom.
+  // Novinky predchádzajúcej verzie (v11.3 — Vianoce 2026) — pod oddeľovačom.
   static const _featuresPrev = [
-    (icon: Icons.local_fire_department_rounded, key: 'advent'),
-    (icon: Icons.record_voice_over_rounded, key: 'advent_voices'),
+    (icon: Icons.menu_book_rounded, key: 'bible'), // len SK
+    (icon: Icons.headphones_rounded, key: 'bible_audio'), // len SK
+    (
+      icon: Icons.explore_rounded,
+      key: 'potulky',
+    ), // len SK — ukážkový deň Abrahám
+    (icon: Icons.play_circle_rounded, key: 'audio_fix'),
   ];
 
   /// 11.3: voľba hlasu lectia (len SK — jednohlas sa generuje len po slovensky).
@@ -67,7 +80,11 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
   void initState() {
     super.initState();
     LectioAudioMode.load().then((s) {
-      if (mounted) setState(() => _voice = s.oneVoice ? LectioAudioMode.one : LectioAudioMode.duo);
+      if (mounted) {
+        setState(
+          () => _voice = s.oneVoice ? LectioAudioMode.one : LectioAudioMode.duo,
+        );
+      }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadVideo());
   }
@@ -87,7 +104,10 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
         // Menovateľ pre „koľkí z tých, čo tlačidlo videli, video otvorili“.
         UmamiAnalyticsService().trackEvent(
           'whats_new_video',
-          eventData: {'action': 'shown', 'source': widget.fromAbout ? 'about' : 'whats_new'},
+          eventData: {
+            'action': 'shown',
+            'source': widget.fromAbout ? 'about' : 'whats_new',
+          },
         );
       }
     } catch (e) {
@@ -109,7 +129,12 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.lg),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.lg,
+            AppSpacing.xl,
+            AppSpacing.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -157,10 +182,20 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
   }
 
   bool get _showVoiceChoice =>
-      LectioAudioMode.voiceChoiceAvailable(context.locale.languageCode);
+      LectioAudioMode.voiceChoiceAvailable(context.locale.languageCode) &&
+      (widget.fromAbout || widget.seenVersion < 8);
 
   bool _showFeature(String key) =>
-      !{'eshop', 'cod', 'bible', 'bible_audio', 'potulky'}.contains(key) || context.locale.languageCode == 'sk';
+      !{
+        'eshop',
+        'cod',
+        'bible',
+        'bible_audio',
+        'bible_offline',
+        'bible_note',
+        'potulky',
+      }.contains(key) ||
+      context.locale.languageCode == 'sk';
 
   @override
   Widget build(BuildContext context) {
@@ -214,7 +249,11 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
                           const SizedBox(height: AppSpacing.lg),
                           Text(
                             tr('onboarding_update.title'),
-                            style: HomeV2.serifTitle(context, size: 28, height: 1.1),
+                            style: HomeV2.serifTitle(
+                              context,
+                              size: 28,
+                              height: 1.1,
+                            ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
@@ -230,19 +269,25 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
                             SizedBox(
                               width: double.infinity,
                               child: FilledButton.icon(
-                              onPressed: _playVideo,
-                              icon: const Icon(Icons.play_circle_fill_rounded),
-                              label: Text(tr('onboarding_update.video_button')),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: AppSpacing.lg,
+                                onPressed: _playVideo,
+                                icon: const Icon(
+                                  Icons.play_circle_fill_rounded,
                                 ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(AppRadius.full),
+                                label: Text(
+                                  tr('onboarding_update.video_button'),
+                                ),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: AppSpacing.lg,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.full,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
                             ),
                           ],
                           const SizedBox(height: AppSpacing.xl),
@@ -259,13 +304,17 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
                             ),
 
                           // Novinky aktuálnej verzie (v11.3)
-                          ..._featuresNew.where((f) => _showFeature(f.key)).map(
+                          ..._featuresNew
+                              .where((f) => _showFeature(f.key))
+                              .map(
                                 (f) => _FeatureCard(
                                   icon: f.icon,
                                   title: tr(
-                                      'onboarding_update.feat_${f.key}_title'),
+                                    'onboarding_update.feat_${f.key}_title',
+                                  ),
                                   description: tr(
-                                      'onboarding_update.feat_${f.key}_desc'),
+                                    'onboarding_update.feat_${f.key}_desc',
+                                  ),
                                 ),
                               ),
 
@@ -274,13 +323,17 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
                             label: tr('onboarding_update.prev_section'),
                           ),
 
-                          ..._featuresPrev.where((f) => _showFeature(f.key)).map(
+                          ..._featuresPrev
+                              .where((f) => _showFeature(f.key))
+                              .map(
                                 (f) => _FeatureCard(
                                   icon: f.icon,
                                   title: tr(
-                                      'onboarding_update.feat_${f.key}_title'),
+                                    'onboarding_update.feat_${f.key}_title',
+                                  ),
                                   description: tr(
-                                      'onboarding_update.feat_${f.key}_desc'),
+                                    'onboarding_update.feat_${f.key}_desc',
+                                  ),
                                 ),
                               ),
                         ],
@@ -489,7 +542,9 @@ class _VoiceChoiceCard extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 14,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                         color: HomeV2.textDark(context),
                       ),
                     ),

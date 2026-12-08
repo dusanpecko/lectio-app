@@ -1593,7 +1593,7 @@
     "feat_quick_actions_desc": "Press and hold the app icon to jump straight to today’s lectio, the audio, or adding an intention.",
     "feat_share_app_title": "Share the app",
     "feat_share_app_desc": "Invite someone close to you to pray — pick the wording of the invitation and send it the way you usually do.",
-    "prev_section": "Version 11.2.6",
+    "prev_section": "Version 11.3",
     "feat_voices_title": "One or two voices",
     "feat_voices_desc": "You can now listen to the Lectio in one voice. Choose what helps you pray – you can change it anytime in Settings.",
     "video_button": "Watch a video about what's new",
@@ -1601,7 +1601,15 @@
     "video_sound_on": "With sound",
     "video_sound_off": "Without sound",
     "video_close": "Close",
-    "video_error": "The video could not be loaded. Please check your internet connection."
+    "video_error": "The video could not be loaded. Please check your internet connection.",
+    "feat_sepia_title": "Sepia mode",
+    "feat_sepia_desc": "Warm paper tones that are easy on the eyes, even in the evening. Turn it on in Settings → App Theme.",
+    "feat_share_image_title": "Share with a photo",
+    "feat_share_image_desc": "Send the Actio or a prayer request as an image with a photo from our gallery or one of your own.",
+    "feat_reader_bookmark_title": "Bookmark in full-screen reading",
+    "feat_reader_bookmark_desc": "While reading the Lectio in full screen, you can save a step to the day’s note and add your own thought.",
+    "feat_confession_guide_title": "Confession preparation in one place",
+    "feat_confession_guide_desc": "The sins you mark in the Examination of Conscience and your notes are gathered into one card in the Guide to Confession. They stay only on your phone, protected by your PIN."
   },
   "app_update": {
     "force_title": "Update required",

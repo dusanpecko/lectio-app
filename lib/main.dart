@@ -645,6 +645,7 @@ class _SessionHandlerState extends State<SessionHandler> {
       return OnboardingUpdateScreen(
         onComplete: _completeOnboarding,
         onboardingVersion: kCurrentOnboardingVersion,
+        seenVersion: _onboardingVersion,
       );
     }
 

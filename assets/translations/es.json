@@ -1593,7 +1593,7 @@
     "feat_quick_actions_desc": "Mantén pulsado el icono de la app para ir directamente a la lectio de hoy, al audio o a añadir una intención.",
     "feat_share_app_title": "Compartir la aplicación",
     "feat_share_app_desc": "Invita a rezar a alguien cercano: eliges el texto de la invitación y la envías como siempre.",
-    "prev_section": "Versión 11.2.6",
+    "prev_section": "Versión 11.3",
     "feat_voices_title": "Una o dos voces",
     "feat_voices_desc": "Ahora puedes escuchar la Lectio con una sola voz. Elige lo que más te ayude a orar; puedes cambiarlo cuando quieras en Ajustes.",
     "video_button": "Ver un vídeo con las novedades",
@@ -1601,7 +1601,15 @@
     "video_sound_on": "Con sonido",
     "video_sound_off": "Sin sonido",
     "video_close": "Cerrar",
-    "video_error": "No se pudo cargar el vídeo. Revisa tu conexión a internet."
+    "video_error": "No se pudo cargar el vídeo. Revisa tu conexión a internet.",
+    "feat_sepia_title": "Modo sepia",
+    "feat_sepia_desc": "Tonos cálidos de papel, agradables para leer, también por la noche. Actívalo en Ajustes → Tema de la app.",
+    "feat_share_image_title": "Comparte con una foto",
+    "feat_share_image_desc": "Envía el Actio o una petición de oración como imagen con una foto de nuestra galería o con una tuya.",
+    "feat_reader_bookmark_title": "Marcador también en pantalla completa",
+    "feat_reader_bookmark_desc": "Mientras lees la Lectio en pantalla completa, puedes guardar un paso en la nota del día y añadir tu propio pensamiento.",
+    "feat_confession_guide_title": "La preparación para la confesión en un solo lugar",
+    "feat_confession_guide_desc": "Los pecados que marques en el examen de conciencia y tus notas se reúnen en una sola tarjeta en la Guía de la confesión. Se quedan solo en tu teléfono, protegidos con tu PIN."
   },
   "app_update": {
     "force_title": "Actualización necesaria",
