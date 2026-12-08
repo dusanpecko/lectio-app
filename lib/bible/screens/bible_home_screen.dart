@@ -32,6 +32,7 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
   void initState() {
     super.initState();
     _repo.addListener(_onRepo);
+    BibleAudioQueue.instance.addListener(_onRepo); // čas pauzy v „Naposledy“
     _start();
   }
 
@@ -53,6 +54,7 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
   @override
   void dispose() {
     _repo.removeListener(_onRepo);
+    BibleAudioQueue.instance.removeListener(_onRepo);
     super.dispose();
   }
 
@@ -122,6 +124,7 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
                     ),
                     children: [
                       ..._shortcuts(context, meta),
+                      ..._recent(context, meta),
                       _translationRow(context, meta),
                       _offlineBanner(context),
                       const SizedBox(height: AppSpacing.lg),
@@ -200,22 +203,16 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
 
   List<Widget> _shortcuts(BuildContext context, BibleMeta meta) {
     final out = <Widget>[];
-    // Pokračovať zvlášť v Starom a Novom zákone (dve karty, ak sú obe).
-    final places = _repo.lastPlaces
-        .where((p) => meta.book(p.book) != null)
-        .toList();
-    for (final last in places) {
-      final lastBook = meta.book(last.book)!;
-      final testament = places.length > 1
-          ? ' · ${tr(lastBook.isNewTestament ? 'bible_module.new_testament' : 'bible_module.old_testament')}'
-          : '';
+    final last = _repo.lastPlace;
+    final lastBook = last != null ? meta.book(last.book) : null;
+    if (last != null && lastBook != null) {
       out.add(
         _ShortcutCard(
           icon: Icons.auto_stories_rounded,
-          label: '${tr('bible_module.continue')}$testament',
+          label: _pausedLabel(tr('bible_module.continue'), last),
           title: '${lastBook.name} ${bibleChapterLabel(last.chapter)}',
           onTap: () => _open(last.book, last.chapter),
-          onDismiss: () => _repo.clearLastPlace(last),
+          onDismiss: _repo.clearLastPlace,
         ),
       );
     }
@@ -237,6 +234,53 @@ class _BibleHomeScreenState extends State<BibleHomeScreen> {
     }
     if (out.isNotEmpty) out.add(const SizedBox(height: AppSpacing.md));
     return out;
+  }
+
+  /// Čas, kde sa počúvanie kapitoly zastavilo (null = nepočúvaná / od začiatku).
+  Duration? _pausedAt(BiblePlace p) => BibleAudioQueue.instance
+      .resumePositionFor(bibleAudioId(p.translation, p.book, p.chapter));
+
+  String _pausedLabel(String label, BiblePlace p) {
+    final at = _pausedAt(p);
+    return at == null
+        ? label
+        : '$label · ${tr('bible_module.paused_at', args: [_mmss(at)])}';
+  }
+
+  static String _mmss(Duration d) =>
+      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  /// Naposledy čítané a počúvané (8. 12. 2026) — jedna položka na knihu,
+  /// najviac 5; prvá je karta „Pokračovať“ hore, tu ostatné.
+  List<Widget> _recent(BuildContext context, BibleMeta meta) {
+    final rest = _repo.recentPlaces
+        .skip(1)
+        .where((p) => meta.book(p.book) != null)
+        .toList();
+    if (rest.isEmpty) return const [];
+    return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: Text(
+          tr('bible_module.recent'),
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: HomeV2.textDark(context),
+          ),
+        ),
+      ),
+      for (final p in rest)
+        _ShortcutCard(
+          icon: _pausedAt(p) != null
+              ? Icons.headphones_rounded
+              : Icons.auto_stories_rounded,
+          label: _pausedLabel(tr('bible_module.continue'), p),
+          title: '${meta.book(p.book)!.name} ${bibleChapterLabel(p.chapter)}',
+          onTap: () => _open(p.book, p.chapter),
+          onDismiss: () => _repo.removeRecent(p),
+        ),
+      const SizedBox(height: AppSpacing.md),
+    ];
   }
 
   Widget _translationRow(BuildContext context, BibleMeta meta) {

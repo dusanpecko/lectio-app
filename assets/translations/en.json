@@ -2184,7 +2184,9 @@
     "offline_audio_downloaded": "Other downloaded books ({} MB total)",
     "offline_audio_nothing": "There is no audio for this book yet.",
     "offline_audio_no_internet": "Downloading needs the internet. Please try again when connected.",
-    "offline_audio_open": "Listen offline"
+    "offline_audio_open": "Listen offline",
+    "recent": "Recently read and listened",
+    "paused_at": "paused at {}"
   },
   "potulky": {
     "title": "Bible Wanderings",
