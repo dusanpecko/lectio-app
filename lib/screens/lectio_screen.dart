@@ -113,7 +113,15 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
   bool _isSupporter = false;
   bool _autoplayDone = false;
 
-  String get _locale => widget.selectedLang ?? context.locale.languageCode;
+  // Posledný známy jazyk — async metódy (_load…) ho čítajú aj po zatvorení
+  // obrazovky, keď `context` už neexistuje (Null check v State.context).
+  String? _lastLocale;
+  String get _locale {
+    if (mounted) {
+      _lastLocale = widget.selectedLang ?? context.locale.languageCode;
+    }
+    return _lastLocale ?? widget.selectedLang ?? 'sk';
+  }
 
   @override
   void dispose() {
