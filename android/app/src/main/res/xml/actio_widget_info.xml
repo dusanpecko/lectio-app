@@ -4,7 +4,7 @@
     android:minHeight="40dp"
     android:targetCellWidth="2"
     android:targetCellHeight="1"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/actio_widget"
     android:previewLayout="@layout/actio_widget"
     android:resizeMode="horizontal|vertical"

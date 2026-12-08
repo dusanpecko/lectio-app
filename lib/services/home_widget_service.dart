@@ -86,6 +86,7 @@ class HomeWidgetService {
     required String? text,
     String? reference,
     required DateTime date,
+    String? lang,
   }) async {
     final t = text?.trim();
     if (t == null || t.isEmpty) return;
@@ -93,6 +94,10 @@ class HomeWidgetService {
       await HomeWidget.setAppGroupId(_appGroupId);
       await HomeWidget.saveWidgetData<String>('actio_text', t);
       await HomeWidget.saveWidgetData<String>('actio_ref', reference ?? '');
+      // Jazyk pre widget — po polnoci si actio stiahne sám (11.3.1).
+      if (lang != null) {
+        await HomeWidget.saveWidgetData<String>('actio_lang', lang);
+      }
       await HomeWidget.saveWidgetData<String>(
         'actio_date',
         date.toIso8601String().substring(0, 10),

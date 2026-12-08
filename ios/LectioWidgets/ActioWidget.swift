@@ -42,11 +42,24 @@ struct ActioProvider: TimelineProvider {
         completion(readEntry())
     }
 
+    // 11.3.1 (Dušan 8. 12.): widget sa menil až po otvorení appky — po polnoci
+    // znova čítal včerajší text. Teraz si dnešné actio stiahne sám
+    // (/api/public/lectio/today v jazyku appky); bez internetu ostane
+    // posledné a skúsi to znova o 30 min.
     func getTimeline(in context: Context, completion: @escaping (Timeline<ActioEntry>) -> Void) {
-        // Obnov po najbližšej polnoci (nové actio na ďalší deň).
-        let nextMidnight = Calendar.current.startOfDay(
-            for: Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date())
-        completion(Timeline(entries: [readEntry()], policy: .after(nextMidnight)))
+        let defaults = UserDefaults(suiteName: appGroupId)
+        let today = localDay(Date())
+        if defaults?.string(forKey: "actio_date") == today {
+            completion(Timeline(entries: [readEntry()], policy: .after(nextMidnight())))
+            return
+        }
+        fetchToday(today: today) { fetched in
+            let fresh = defaults?.string(forKey: "actio_date") == today
+            let retry = Date().addingTimeInterval(30 * 60)
+            completion(Timeline(
+                entries: [readEntry()],
+                policy: .after(fresh ? nextMidnight() : min(retry, nextMidnight()))))
+        }
     }
 
     private func readEntry() -> ActioEntry {
@@ -55,6 +68,54 @@ struct ActioProvider: TimelineProvider {
             date: Date(),
             text: defaults?.string(forKey: "actio_text") ?? "Otvor dnešné Lectio",
             reference: defaults?.string(forKey: "actio_ref") ?? "")
+    }
+
+    private func localDay(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    private func nextMidnight() -> Date {
+        let start = Calendar.current.startOfDay(
+            for: Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date())
+        return start.addingTimeInterval(5 * 60) // server má nový deň istotne
+    }
+
+    /// Stiahne dnešné actio a uloží ho do App Group (rovnaké kľúče ako appka).
+    /// Uloží len novší deň, než už má — server môže mať ešte včerajšok.
+    private func fetchToday(today: String, done: @escaping (Bool) -> Void) {
+        let defaults = UserDefaults(suiteName: appGroupId)
+        let lang = defaults?.string(forKey: "actio_lang") ?? "sk"
+        var comps = URLComponents(string: "https://www.lectio.one/api/public/lectio/today")!
+        // d = deň zariadenia → nový kľúč CDN cache každý deň (bez včerajška z cache).
+        comps.queryItems = [
+            URLQueryItem(name: "lang", value: lang),
+            URLQueryItem(name: "source", value: "ios-widget"),
+            URLQueryItem(name: "d", value: today),
+        ]
+        var req = URLRequest(url: comps.url!)
+        req.timeoutInterval = 10
+        URLSession.shared.dataTask(with: req) { data, response, _ in
+            guard
+                let data = data,
+                (response as? HTTPURLResponse)?.statusCode == 200,
+                let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let day = json["date"] as? String,
+                let lectio = json["lectio"] as? [String: Any],
+                let actio = (lectio["actio"] as? String)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                !actio.isEmpty
+            else { return done(false) }
+            let stored = defaults?.string(forKey: "actio_date") ?? ""
+            guard day > stored else { return done(false) }
+            defaults?.set(actio, forKey: "actio_text")
+            defaults?.set(lectio["reference"] as? String ?? "", forKey: "actio_ref")
+            defaults?.set(day, forKey: "actio_date")
+            done(true)
+        }.resume()
     }
 }
 

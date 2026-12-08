@@ -676,6 +676,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       text: quote?.text,
       reference: ScriptureReference.format(quote?.suradnice, _localeCode),
       date: DateTime.now(),
+      lang: _localeCode,
     );
   }
 
