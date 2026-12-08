@@ -126,11 +126,12 @@ class _HelpScreenState extends State<HelpScreen> {
                     color: HomeV2.primary, fontWeight: FontWeight.w700)),
           ));
     }
-    if (_articles.isEmpty) {
+    final locale = context.locale.languageCode;
+    final articles = _articles.where((a) => a.availableIn(locale)).toList();
+    if (articles.isEmpty) {
       return _msg(Icons.help_outline_rounded, 'help.empty'.tr());
     }
 
-    final locale = context.locale.languageCode;
     return RefreshIndicator(
       onRefresh: _load,
       color: HomeV2.primary,
@@ -142,8 +143,8 @@ class _HelpScreenState extends State<HelpScreen> {
           AppSpacing.lg,
           MediaQuery.of(context).viewPadding.bottom + AppSpacing.xxl,
         ),
-        itemCount: _articles.length,
-        itemBuilder: (_, i) => _card(_articles[i], locale),
+        itemCount: articles.length,
+        itemBuilder: (_, i) => _card(articles[i], locale),
       ),
     );
   }

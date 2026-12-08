@@ -40,6 +40,11 @@ class HelpArticle {
   /// `'both'` sa zobrazí vždy.
   bool isVisibleOn(String os) => platform == 'both' || platform == os;
 
+  /// Návod len v jednom jazyku (napr. Biblia — len SK) sa v inom jazyku
+  /// appky neukáže; viacjazyčný s chýbajúcim prekladom ide cez fallback.
+  bool availableIn(String locale) =>
+      title.containsKey(locale) || title.length > 1;
+
   /// Lokalizovaná hodnota s fallbackom: jazyk → sk → en → prvá dostupná.
   String _pick(Map<String, dynamic> m, String locale) {
     final v = m[locale] ??
