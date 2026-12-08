@@ -7,7 +7,8 @@ import '../../widgets/home_v2/home_v2_tokens.dart';
 import '../bible_audio_offline.dart';
 import '../bible_repository.dart';
 
-String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(bytes < 10 * 1024 * 1024 ? 1 : 0);
+String _mb(int bytes) =>
+    (bytes / (1024 * 1024)).toStringAsFixed(bytes < 10 * 1024 * 1024 ? 1 : 0);
 
 /// Počúvanie Biblie bez internetu (11.3.1): stiahnuť / odstrániť audio
 /// knihy [book] a prehľad stiahnutých kníh. [onNeedsAccess] — server odmietol
@@ -74,6 +75,7 @@ class _OfflineSheetState extends State<_OfflineSheet> {
     if (!mounted) return;
     switch (status) {
       case BookDownloadStatus.done:
+      case BookDownloadStatus.cancelled:
         setState(() => _message = null);
       case BookDownloadStatus.needsLogin:
       case BookDownloadStatus.supportersOnly:
@@ -134,7 +136,10 @@ class _OfflineSheetState extends State<_OfflineSheet> {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   tr('bible_module.offline_audio_hint'),
-                  style: TextStyle(fontSize: 13, color: HomeV2.textMuted(context)),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: HomeV2.textMuted(context),
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 _BookTile(
@@ -154,7 +159,9 @@ class _OfflineSheetState extends State<_OfflineSheet> {
                       : tr('bible_module.offline_audio_not_yet'),
                   progress: progress == null
                       ? null
-                      : (progress.total == 0 ? null : progress.done / progress.total),
+                      : (progress.total == 0
+                            ? null
+                            : progress.done / progress.total),
                   busy: progress != null,
                   trailing: progress != null
                       ? TextButton(
@@ -199,7 +206,10 @@ class _OfflineSheetState extends State<_OfflineSheet> {
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     _message!,
-                    style: const TextStyle(fontSize: 13, color: Color(0xFFC0392B)),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFFC0392B),
+                    ),
                   ),
                 ],
                 if (others.isNotEmpty) ...[
@@ -259,7 +269,12 @@ class _BookTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.xs, AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.xs,
+        AppSpacing.sm,
+      ),
       decoration: BoxDecoration(
         color: HomeV2.background(context),
         borderRadius: BorderRadius.circular(14),
@@ -282,7 +297,10 @@ class _BookTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: TextStyle(fontSize: 12, color: HomeV2.textMuted(context)),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: HomeV2.textMuted(context),
+                  ),
                 ),
                 if (busy) ...[
                   const SizedBox(height: 6),

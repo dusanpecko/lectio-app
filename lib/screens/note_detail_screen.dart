@@ -135,30 +135,45 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
   /// uloženie (návrat späť, dopísaný text) — obrazovka ostane otvorená.
   /// Vracia, či sa uloženie podarilo.
   Future<bool> saveNote({bool closeAfter = true}) async {
+    if (!closeAfter) return _saveCurrent();
+    final ok = await _saveForClose();
+    if (ok && mounted) Navigator.pop(context, true);
+    return ok;
+  }
+
+  /// Uloženie pred odchodom: úprava urobená počas zápisu sa zapíše tiež,
+  /// inak by sa zavretím stratila (audit 8. 12. 2026, F04). Vracia true,
+  /// len ak je uložený posledný stav.
+  Future<bool> _saveForClose() async {
+    var ok = await _saveCurrent();
+    for (var i = 0; ok && _hasChanges && mounted && i < 5; i++) {
+      ok = await _saveCurrent();
+    }
+    return ok && !_hasChanges;
+  }
+
+  Future<bool> _saveCurrent() async {
     // Beží iné uloženie (napr. automatické po editore + gesto späť) — počkáme
     // naň; nová poznámka by sa inak vložila dvakrát.
     while (_inFlight != null) {
       final ok = await _inFlight!;
       if (!mounted) return ok;
-      if (ok && !_hasChanges) {
-        if (closeAfter) Navigator.pop(context, true);
-        return true;
-      }
+      if (ok && !_hasChanges) return true;
     }
-    final f = _saveOnce(closeAfter: closeAfter);
+    final f = _saveOnce();
     _inFlight = f;
     return f;
   }
 
-  Future<bool> _saveOnce({required bool closeAfter}) async {
+  Future<bool> _saveOnce() async {
     try {
-      return await _writeNote(closeAfter: closeAfter);
+      return await _writeNote();
     } finally {
       _inFlight = null;
     }
   }
 
-  Future<bool> _writeNote({required bool closeAfter}) async {
+  Future<bool> _writeNote() async {
     setState(() => _isSaving = true);
     final userId = Supabase.instance.client.auth.currentUser?.id;
 
@@ -208,7 +223,6 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
           isInsert ? tr('note_created_msg') : tr('note_saved_msg'),
           isError: false,
         );
-        if (closeAfter) Navigator.pop(context, true);
       }
       return true;
     } catch (e) {
@@ -225,10 +239,7 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
     if (_noteId != null) {
       setState(() => _isDeleting = true);
       try {
-        await Supabase.instance.client
-            .from('notes')
-            .delete()
-            .eq('id', _noteId);
+        await Supabase.instance.client.from('notes').delete().eq('id', _noteId);
 
         if (mounted) {
           _showSnack(tr('note_deleted'), isError: false);
@@ -329,7 +340,7 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
         // Späť = uložiť (Dušan 10. 10.: nemusieť hľadať tlačidlo dole).
         // Dialóg „neuložené zmeny“ len keď uloženie zlyhá.
         if (_hasChanges && !_isDeleting) {
-          final saved = await saveNote(closeAfter: false);
+          final saved = await _saveForClose();
           if (!mounted) return;
           if (saved) {
             navigator.pop(true);
@@ -343,10 +354,12 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
-          statusBarIconBrightness:
-              HomeV2.isDark(context) ? Brightness.light : Brightness.dark,
-          statusBarBrightness:
-              HomeV2.isDark(context) ? Brightness.dark : Brightness.light,
+          statusBarIconBrightness: HomeV2.isDark(context)
+              ? Brightness.light
+              : Brightness.dark,
+          statusBarBrightness: HomeV2.isDark(context)
+              ? Brightness.dark
+              : Brightness.light,
         ),
         child: Scaffold(
           backgroundColor: HomeV2.background(context),
@@ -437,7 +450,9 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            HomeV2.primary.withValues(alpha: HomeV2.isDark(context) ? 0.32 : 0.14),
+            HomeV2.primary.withValues(
+              alpha: HomeV2.isDark(context) ? 0.32 : 0.14,
+            ),
             HomeV2.background(context),
           ],
         ),
@@ -540,9 +555,9 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
 
   InputDecoration _inputDecoration(String hint) {
     OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(HomeV2.radiusSm),
-          borderSide: BorderSide(color: color, width: width),
-        );
+      borderRadius: BorderRadius.circular(HomeV2.radiusSm),
+      borderSide: BorderSide(color: color, width: width),
+    );
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(color: HomeV2.textMuted(context), fontSize: 14),
@@ -608,9 +623,9 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
 // ── Celoobrazovkový editor obsahu poznámky ──────────────────────────────────
 InputDecoration _editorDecoration(BuildContext context, String hint) {
   OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(HomeV2.radiusSm),
-        borderSide: BorderSide(color: color, width: width),
-      );
+    borderRadius: BorderRadius.circular(HomeV2.radiusSm),
+    borderSide: BorderSide(color: color, width: width),
+  );
   return InputDecoration(
     hintText: hint,
     hintStyle: TextStyle(color: HomeV2.textMuted(context), fontSize: 15),
@@ -638,8 +653,9 @@ class _NoteContentEditor extends StatefulWidget {
 }
 
 class _NoteContentEditorState extends State<_NoteContentEditor> {
-  late final TextEditingController _ctrl =
-      TextEditingController(text: widget.initialText);
+  late final TextEditingController _ctrl = TextEditingController(
+    text: widget.initialText,
+  );
 
   @override
   void dispose() {
@@ -668,10 +684,12 @@ class _NoteContentEditorState extends State<_NoteContentEditor> {
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
-          statusBarIconBrightness:
-              HomeV2.isDark(context) ? Brightness.light : Brightness.dark,
-          statusBarBrightness:
-              HomeV2.isDark(context) ? Brightness.dark : Brightness.light,
+          statusBarIconBrightness: HomeV2.isDark(context)
+              ? Brightness.light
+              : Brightness.dark,
+          statusBarBrightness: HomeV2.isDark(context)
+              ? Brightness.dark
+              : Brightness.light,
         ),
         child: Scaffold(
           backgroundColor: HomeV2.background(context),
@@ -690,10 +708,7 @@ class _NoteContentEditorState extends State<_NoteContentEditor> {
                 ),
                 child: Row(
                   children: [
-                    _CircleButton(
-                      icon: Icons.close_rounded,
-                      onTap: _done,
-                    ),
+                    _CircleButton(icon: Icons.close_rounded, onTap: _done),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Text(
@@ -767,7 +782,11 @@ class _CircleButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
   final Color? iconColor;
-  const _CircleButton({required this.icon, required this.onTap, this.iconColor});
+  const _CircleButton({
+    required this.icon,
+    required this.onTap,
+    this.iconColor,
+  });
 
   @override
   Widget build(BuildContext context) {

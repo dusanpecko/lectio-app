@@ -23,7 +23,9 @@ class OfflineChapter {
   Map<String, dynamic> toJson() => {
     'url': url,
     'path': path,
-    'verses': [for (final (n, s) in verses) [n, s]],
+    'verses': [
+      for (final (n, s) in verses) [n, s],
+    ],
     'bytes': bytes,
   };
 
@@ -31,7 +33,12 @@ class OfflineChapter {
     if (j is! Map) return null;
     final url = j['url'], path = j['path'];
     if (url is! String || path is! String) return null;
-    return OfflineChapter(url, path, parseVerses(j['verses']), (j['bytes'] as num?)?.toInt() ?? 0);
+    return OfflineChapter(
+      url,
+      path,
+      parseVerses(j['verses']),
+      (j['bytes'] as num?)?.toInt() ?? 0,
+    );
   }
 
   static List<(int, double)> parseVerses(Object? raw) => [
@@ -41,7 +48,15 @@ class OfflineChapter {
   ];
 }
 
-enum BookDownloadStatus { done, needsLogin, supportersOnly, nothing, offline, error }
+enum BookDownloadStatus {
+  done,
+  cancelled,
+  needsLogin,
+  supportersOnly,
+  nothing,
+  offline,
+  error,
+}
 
 /// Priebeh sťahovania knihy.
 class BookDownloadProgress {
@@ -58,11 +73,34 @@ class BookDownloadProgress {
 /// Prehrávanie: [BibleRepository.audioUrl] vráti lokálnu cestu, keď server
 /// nie je dostupný, alebo keď má server tú istú verziu, akú máme stiahnutú.
 class BibleAudioOffline extends ChangeNotifier {
-  BibleAudioOffline._();
+  BibleAudioOffline._()
+    : _testDir = null,
+      _testClient = null,
+      _testBaseUrl = null;
   static final BibleAudioOffline instance = BibleAudioOffline._();
 
+  /// Pre testy: vlastný priečinok, HTTP klient a server (bez Supabase/dotenv).
+  @visibleForTesting
+  BibleAudioOffline.test(
+    Directory dir, {
+    required http.Client Function() client,
+    String baseUrl = 'https://test.invalid',
+  }) : _testDir = dir,
+       _testClient = client,
+       _testBaseUrl = baseUrl;
+
+  final Directory? _testDir;
+  final http.Client Function()? _testClient;
+  final String? _testBaseUrl;
+
   String get _baseUrl =>
-      dotenv.env['NEXT_PUBLIC_BACKEND_URL'] ?? 'https://www.lectio.one';
+      _testBaseUrl ??
+      dotenv.env['NEXT_PUBLIC_BACKEND_URL'] ??
+      'https://www.lectio.one';
+
+  String? get _token => _testDir != null
+      ? null
+      : Supabase.instance.client.auth.currentSession?.accessToken;
 
   Directory? _dir;
   bool _loaded = false;
@@ -78,8 +116,11 @@ class BibleAudioOffline extends ChangeNotifier {
     if (_loaded) return;
     _loaded = true;
     try {
-      final docs = await getApplicationDocumentsDirectory();
-      _dir = Directory('${docs.path}/bible_audio');
+      _dir =
+          _testDir ??
+          Directory(
+            '${(await getApplicationDocumentsDirectory()).path}/bible_audio',
+          );
       final f = File('${_dir!.path}/manifest.json');
       if (await f.exists()) {
         _books.addAll(decodeManifest(await f.readAsString()));
@@ -89,6 +130,16 @@ class BibleAudioOffline extends ChangeNotifier {
         chapters.removeWhere((_, c) => !_file(c).existsSync());
       }
       _books.removeWhere((_, chapters) => chapters.isEmpty);
+      // Zvyšky po sťahovaní, ktoré ukončil systém (audit 8. 12., N01).
+      if (await _dir!.exists()) {
+        await for (final e in _dir!.list(recursive: true)) {
+          if (e is File && e.path.endsWith('.part')) {
+            try {
+              await e.delete();
+            } catch (_) {}
+          }
+        }
+      }
     } catch (e) {
       appLogger.w('Bible offline audio (init): $e');
     }
@@ -113,7 +164,19 @@ class BibleAudioOffline extends ChangeNotifier {
     return out;
   }
 
-  Future<void> _save() async {
+  /// Zápisy manifestu idú za sebou — sťahovanie jednej knihy a mazanie
+  /// inej by inak súčasne premenovávali ten istý .tmp (audit 8. 12., N02).
+  Future<void> _saveChain = Future.value();
+
+  Future<void> _save() {
+    final next = _saveChain.then((_) => _writeManifest());
+    _saveChain = next.catchError((Object e) {
+      appLogger.w('Bible offline audio (manifest): $e');
+    });
+    return next;
+  }
+
+  Future<void> _writeManifest() async {
     final dir = _dir;
     if (dir == null) return;
     await dir.create(recursive: true);
@@ -137,11 +200,14 @@ class BibleAudioOffline extends ChangeNotifier {
     return OfflineChapter(ch.url, f.path, ch.verses, ch.bytes);
   }
 
-  int downloadedChapters(String t, String book) => _books[key(t, book)]?.length ?? 0;
+  int downloadedChapters(String t, String book) =>
+      _books[key(t, book)]?.length ?? 0;
 
   int bookBytes(String t, String book) =>
-      (_books[key(t, book)]?.values ?? const <OfflineChapter>[])
-          .fold(0, (s, c) => s + c.bytes);
+      (_books[key(t, book)]?.values ?? const <OfflineChapter>[]).fold(
+        0,
+        (s, c) => s + c.bytes,
+      );
 
   int get totalBytes =>
       _books.values.expand((m) => m.values).fold(0, (s, c) => s + c.bytes);
@@ -157,7 +223,8 @@ class BibleAudioOffline extends ChangeNotifier {
       ),
   ];
 
-  BookDownloadProgress? progressOf(String t, String book) => _running[key(t, book)];
+  BookDownloadProgress? progressOf(String t, String book) =>
+      _running[key(t, book)];
 
   void cancel(String t, String book) => _cancel.add(key(t, book));
 
@@ -166,30 +233,34 @@ class BibleAudioOffline extends ChangeNotifier {
   Future<BookDownloadStatus> downloadBook(String t, String book) async {
     await init();
     final k = key(t, book);
-    if (_running.containsKey(k) || _dir == null) return BookDownloadStatus.error;
+    if (_running.containsKey(k) || _dir == null) {
+      return BookDownloadStatus.error;
+    }
     _cancel.remove(k);
     _running[k] = const BookDownloadProgress(0, 0);
     notifyListeners();
-    final client = http.Client();
+    final client = _testClient?.call() ?? http.Client();
     try {
-      final token = Supabase.instance.client.auth.currentSession?.accessToken;
+      final token = _token;
       final res = await client
           .get(
-            Uri.parse('$_baseUrl/api/public/bible/audio/book').replace(
-              queryParameters: {'t': t, 'b': book},
-            ),
+            Uri.parse(
+              '$_baseUrl/api/public/bible/audio/book',
+            ).replace(queryParameters: {'t': t, 'b': book}),
             headers: {
-              if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+              if (token != null && token.isNotEmpty)
+                'Authorization': 'Bearer $token',
             },
           )
           .timeout(const Duration(seconds: 15));
       if (res.statusCode == 401) return BookDownloadStatus.needsLogin;
       if (res.statusCode == 403) return BookDownloadStatus.supportersOnly;
       if (res.statusCode != 200) return BookDownloadStatus.error;
-      final list = ((jsonDecode(res.body) as Map)['chapters'] as List? ?? const [])
-          .whereType<Map>()
-          .where((m) => m['chapter'] is num && m['url'] is String)
-          .toList();
+      final list =
+          ((jsonDecode(res.body) as Map)['chapters'] as List? ?? const [])
+              .whereType<Map>()
+              .where((m) => m['chapter'] is num && m['url'] is String)
+              .toList();
       if (list.isEmpty) return BookDownloadStatus.nothing;
 
       final rel = '${_safe(t)}/${_safe(book)}';
@@ -198,13 +269,22 @@ class BibleAudioOffline extends ChangeNotifier {
       final chapters = _books.putIfAbsent(k, () => {});
       var done = 0;
       for (final m in list) {
-        if (_cancel.contains(k)) break;
+        if (_cancel.contains(k)) return BookDownloadStatus.cancelled;
         final n = (m['chapter'] as num).toInt();
         final url = m['url'] as String;
         final have = chapters[n];
         if (have == null || have.url != url || !_file(have).existsSync()) {
-          final bytes = await _downloadFile(client, url, '${folder.path}/$n.mp3');
-          chapters[n] = OfflineChapter(url, '$rel/$n.mp3', OfflineChapter.parseVerses(m['verses']), bytes);
+          final bytes = await _downloadFile(
+            client,
+            url,
+            '${folder.path}/$n.mp3',
+          );
+          chapters[n] = OfflineChapter(
+            url,
+            '$rel/$n.mp3',
+            OfflineChapter.parseVerses(m['verses']),
+            bytes,
+          );
           await _save();
         }
         done++;
@@ -213,8 +293,12 @@ class BibleAudioOffline extends ChangeNotifier {
       }
       return BookDownloadStatus.done;
     } catch (e) {
+      // Kniha zmazaná počas sťahovania → nie je to chyba.
+      if (_cancel.contains(k)) return BookDownloadStatus.cancelled;
       appLogger.w('Bible offline audio ($k): $e');
-      if (e is SocketException || e is TimeoutException || e is http.ClientException) {
+      if (e is SocketException ||
+          e is TimeoutException ||
+          e is http.ClientException) {
         return BookDownloadStatus.offline;
       }
       return BookDownloadStatus.error;
@@ -229,35 +313,58 @@ class BibleAudioOffline extends ChangeNotifier {
 
   /// Dočasný súbor + premenovanie — prerušené sťahovanie nenechá polovičný mp3.
   Future<int> _downloadFile(http.Client client, String url, String path) async {
-    final res = await client.send(http.Request('GET', Uri.parse(url)))
+    final res = await client
+        .send(http.Request('GET', Uri.parse(url)))
         .timeout(const Duration(seconds: 30));
-    if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}', uri: Uri.parse(url));
+    if (res.statusCode != 200) {
+      throw HttpException('HTTP ${res.statusCode}', uri: Uri.parse(url));
+    }
     final tmp = File('$path.part');
-    final sink = tmp.openWrite();
     var bytes = 0;
     try {
-      await for (final chunk in res.stream.timeout(const Duration(seconds: 30))) {
-        sink.add(chunk);
-        bytes += chunk.length;
+      final sink = tmp.openWrite();
+      try {
+        await for (final chunk in res.stream.timeout(
+          const Duration(seconds: 30),
+        )) {
+          sink.add(chunk);
+          bytes += chunk.length;
+        }
+        await sink.flush();
+      } finally {
+        await sink.close();
       }
-      await sink.flush();
-    } finally {
-      await sink.close();
+      await tmp.rename(path);
+    } catch (_) {
+      // Neúplný súbor nenechávame na disku (audit 8. 12., N01).
+      try {
+        if (await tmp.exists()) await tmp.delete();
+      } catch (_) {}
+      rethrow;
     }
-    await tmp.rename(path);
     return bytes;
   }
 
   Future<void> deleteBook(String t, String book) async {
     await init();
     final k = key(t, book);
+    if (_running.containsKey(k)) _cancel.add(k);
     final chapters = _books.remove(k);
     for (final c in chapters?.values ?? const <OfflineChapter>[]) {
       try {
         await _file(c).delete();
       } catch (_) {}
     }
-    await _save();
+    // Celý priečinok knihy — aj prípadné .part zvyšky (N01).
+    if (_dir != null) {
+      try {
+        final folder = Directory('${_dir!.path}/${_safe(t)}/${_safe(book)}');
+        if (await folder.exists()) await folder.delete(recursive: true);
+      } catch (_) {}
+    }
+    try {
+      await _save();
+    } catch (_) {} // zalogované v _save; mazanie súborov prebehlo
     notifyListeners();
   }
 
