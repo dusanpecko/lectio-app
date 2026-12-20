@@ -1,13 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../utils/app_logger.dart';
+import 'app_activity_service.dart';
 
 /// Tlačidlo inbox správy — text + kľúč obrazovky (prázdny = len zavrieť).
 class InboxButton {
@@ -63,10 +63,12 @@ class InboxService {
     return lc;
   }
 
-  /// FCM token slúži ako identita anonymného zariadenia (device_key).
+  /// Identita anonymného zariadenia (device_key) = náhodné ID inštalácie
+  /// z AppActivityService. Do 11.4.0 to bol FCM token — ten sa však nesmie
+  /// čítať bez povolenia upozornení (zásady ochrany údajov, 19. 12. 2026).
   Future<String?> _deviceKey() async {
     try {
-      return await FirebaseMessaging.instance.getToken();
+      return await AppActivityService.instance.deviceId();
     } catch (_) {
       return null;
     }

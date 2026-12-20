@@ -80,10 +80,7 @@ class _IntentionsListScreenState extends State<IntentionsListScreen> {
         res = List<Map<String, dynamic>>.from(
           await Supabase.instance.client
               .from('intentions')
-              .select('''
-                *,
-                intention_prayers(user_id)
-              ''')
+              .select()
               .order('created_at', ascending: false),
         );
       } else if (currentUserId == null) {
@@ -91,10 +88,7 @@ class _IntentionsListScreenState extends State<IntentionsListScreen> {
         res = List<Map<String, dynamic>>.from(
           await Supabase.instance.client
               .from('intentions')
-              .select('''
-                *,
-                intention_prayers(user_id)
-              ''')
+              .select()
               .eq('is_public', true)
               .eq('approved', true)
               .order('created_at', ascending: false),
@@ -104,10 +98,7 @@ class _IntentionsListScreenState extends State<IntentionsListScreen> {
         res = List<Map<String, dynamic>>.from(
           await Supabase.instance.client
               .from('intentions')
-              .select('''
-                *,
-                intention_prayers(user_id)
-              ''')
+              .select()
               .or(
                 'and(is_public.eq.true,approved.eq.true),user_id.eq.$currentUserId',
               )
@@ -115,8 +106,23 @@ class _IntentionsListScreenState extends State<IntentionsListScreen> {
         );
       }
 
+      // Za ktoré úmysly som sa modlil ja — len moje riadky. Počet modlitieb
+      // berieme z `intentions.prayers_count` (trigger v DB); kto sa modlil,
+      // klient nevidí (rozhodnutie 19. 12. 2026).
+      final myPrayed = <int>{};
+      if (currentUserId != null) {
+        final mine = await Supabase.instance.client
+            .from('intention_prayers')
+            .select('intention_id')
+            .eq('user_id', currentUserId!);
+        for (final row in mine) {
+          final id = row['intention_id'];
+          if (id is int) myPrayed.add(id);
+        }
+      }
+
       // Vypočítanie cache pre performance
-      _updatePrayerCache(res);
+      _updatePrayerCache(res, myPrayed);
 
       if (mounted) {
         setState(() {
@@ -147,22 +153,22 @@ class _IntentionsListScreenState extends State<IntentionsListScreen> {
     }
   }
 
-  void _updatePrayerCache(List<Map<String, dynamic>> intentionsList) {
+  void _updatePrayerCache(
+    List<Map<String, dynamic>> intentionsList,
+    Set<int> myPrayed,
+  ) {
     prayerCounts.clear();
     prayedIntentions.clear();
 
     for (final intention in intentionsList) {
       final intentionId = intention['id'] as int;
-      final prayers = intention['intention_prayers'] as List<dynamic>? ?? [];
 
-      // Počet modlitieb
-      prayerCounts[intentionId] = prayers.length;
+      // Počet modlitieb (udržiava ho trigger v databáze)
+      final count = intention['prayers_count'];
+      prayerCounts[intentionId] = count is int ? count : 0;
 
       // Či už používateľ sa modlil
-      final userPrayed = prayers.any(
-        (prayer) => prayer['user_id'] == currentUserId,
-      );
-      if (userPrayed) {
+      if (myPrayed.contains(intentionId)) {
         prayedIntentions.add(intentionId);
       }
     }

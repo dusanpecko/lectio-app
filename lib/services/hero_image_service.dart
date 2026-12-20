@@ -9,6 +9,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../shared/app_clock.dart';
 import '../utils/app_logger.dart';
 
 /// Obrázky hore na úvodnej obrazovke a v lectiu (11.3.1) — sady podľa
@@ -77,8 +78,10 @@ class HeroImageService {
     _refreshing = true;
     try {
       final base = dotenv.env['NEXT_PUBLIC_BACKEND_URL'] ?? 'https://www.lectio.one';
+      // Snímky s pevným dňom (AppClock): obdobie podľa zvoleného dňa.
+      final day = AppClock.isFaked ? '?date=${AppClock.todayIso()}' : '';
       final res = await http
-          .get(Uri.parse('$base/api/public/hero-images'))
+          .get(Uri.parse('$base/api/public/hero-images$day'))
           .timeout(const Duration(seconds: 10));
       if (res.statusCode != 200) return;
       final urls = parseResponse(res.body);

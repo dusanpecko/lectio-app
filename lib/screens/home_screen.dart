@@ -42,6 +42,7 @@ import '../models/shop_product.dart';
 import '../services/shop_service.dart';
 import '../widgets/home_v2/featured_product_card.dart';
 import '../widgets/home_v2/featured_project_card.dart';
+import '../widgets/home_v2/follow_us_card.dart';
 import '../widgets/home_v2/glass_bottom_nav.dart';
 import '../widgets/home_v2/hero_pulse_button.dart';
 import '../widgets/home_v2/home_hero_section.dart';
@@ -81,6 +82,7 @@ import 'settings_screen.dart';
 import 'spiritual_exercise_detail_screen.dart';
 import '../services/hero_image_service.dart';
 import 'stations_of_cross_screen.dart';
+import '../shared/app_clock.dart';
 
 /// Prémiový HomeScreen (v2) — nová verzia popri pôvodnom [HomeScreen].
 /// Hero → denný podcast → výber dňa → actio → aktuality, plávajúce glass menu.
@@ -99,11 +101,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // Kotva date-selectora — VŽDY aktuálny dnešok (getter, nie uložená hodnota).
   // Fix 4.7.2026: `final _selectedDate = DateTime.now()` zamrzol na dni mountu —
   // appka cez noc na pozadí potom zvýrazňovala včerajšok.
-  DateTime get _selectedDate => DateTime.now();
+  DateTime get _selectedDate => AppClock.now();
 
   /// Deň, pre ktorý sú načítané denné dáta (podcast, actio…) — na detekciu
   /// prechodu cez polnoc pri návrate z pozadia.
-  DateTime _loadedDay = DateTime.now();
+  DateTime _loadedDay = AppClock.now();
   // -1 = žiadna položka nie je trvalo zvýraznená (menu je launcher, nie taby).
   final int _navIndex = -1;
 
@@ -251,7 +253,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     if (state != AppLifecycleState.resumed) return;
-    final now = DateTime.now();
+    final now = AppClock.now();
     final dayChanged =
         now.year != _loadedDay.year ||
         now.month != _loadedDay.month ||
@@ -471,7 +473,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// Označí dni, ktoré sú stiahnuté (dostupné offline) — pre kalendár.
   Future<void> _checkCachedDates() async {
-    final today = DateTime.now();
+    final today = AppClock.now();
     final lang = _localeCode;
     final dates = <String>{};
     for (int i = -3; i <= 6; i++) {
@@ -528,7 +530,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _loadAll() async {
-    _loadedDay = DateTime.now();
+    _loadedDay = AppClock.now();
     // Náhodný štartovací slide sa losuje až keď sú doma OBA sieťové vstupy
     // carouselu (cvičenie + produkty) — inak by produkty nikdy nemohli byť
     // štartovacím slidom, lebo los prebehol skôr, než prišli zo siete.
@@ -675,7 +677,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     HomeWidgetService.pushActio(
       text: quote?.text,
       reference: ScriptureReference.format(quote?.suradnice, _localeCode),
-      date: DateTime.now(),
+      date: AppClock.now(),
       lang: _localeCode,
     );
   }
@@ -818,7 +820,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // 0 Lectio · 1 Poznámky · 2 Modlitby · 3 Na úvod · 4 Viac
     switch (index) {
       case 0:
-        _openLectio(DateTime.now());
+        _openLectio(AppClock.now());
         break;
       case 1:
         // SK (11.3): Biblia; ostatné jazyky: Poznámky.
@@ -911,7 +913,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ElevatedButton(
                       onPressed: () {
                         Navigator.pop(dialogContext);
-                        _openLectio(DateTime.now());
+                        _openLectio(AppClock.now());
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: HomeV2.primary,
@@ -1363,6 +1365,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               isLoading: _loadingActio,
                               onTap: _showActioDialog,
                             ),
+                            // Sledujte nás — sieť v jazyku appky; medzeru nad
+                            // sebou si karta pridá sama, len keď sa ukáže.
+                            if (!_isOffline) const FollowUsCard(),
                             if (!_isOffline) ...[
                               const SizedBox(height: 28),
                               _buildFeaturedCarousel(),

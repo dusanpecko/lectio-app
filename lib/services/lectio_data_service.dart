@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/spiritual_exercise.dart';
 import '../utils/app_logger.dart';
+import '../shared/app_clock.dart';
 
 class DailyQuote {
   final String? text;
@@ -120,7 +121,7 @@ class LectioDataService {
 
   /// Fetch daily actio/quote based on liturgical calendar (fallback jazyk→EN→SK)
   Future<DailyQuote?> getDailyQuote({required String locale}) async {
-    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final today = AppClock.now().toIso8601String().substring(0, 10);
     try {
       final cycle = await _cycleForDate(today, locale);
       final rok = await _rokForDate(today, cycle);

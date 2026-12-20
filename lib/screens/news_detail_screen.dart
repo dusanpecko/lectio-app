@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_html/flutter_html.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -352,6 +356,53 @@ class _NewsDetailScreenState extends State<NewsDetailScreen> {
     } catch (e) {
       appLogger.e('Error deleting comment: $e');
     }
+  }
+
+  /// Nahlásiť smie prihlásený používateľ cudzí komentár. Admin komentár
+  /// rovno zmaže, vlastný komentár si autor zmaže sám.
+  bool _canReportComment(Map comment) {
+    final currentUser = Supabase.instance.client.auth.currentUser;
+    if (currentUser == null) return false;
+    if (currentUser.id == comment['user_id']) return false;
+    return currentUserRole != 'admin';
+  }
+
+  /// Nahlásenie komentára → server (/api/news/comments/{id}/report), admin
+  /// ho potom skryje alebo zmaže. Kto nahlásil, ostatní nevidia.
+  Future<void> _reportComment(int commentId) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => const _ReportCommentDialog(),
+    );
+    if (reason == null || !mounted) return; // zrušené
+
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null) return;
+    final backendUrl =
+        dotenv.env['NEXT_PUBLIC_BACKEND_URL'] ?? 'https://www.lectio.one';
+    var ok = false;
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$backendUrl/api/news/comments/$commentId/report'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ${session.accessToken}',
+            },
+            body: jsonEncode({'reason': reason.isEmpty ? null : reason}),
+          )
+          .timeout(const Duration(seconds: 15));
+      ok = res.statusCode == 200;
+      if (!ok) appLogger.w('Report comment ${res.statusCode}: ${res.body}');
+    } catch (e) {
+      appLogger.e('Error reporting comment: $e');
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr(ok ? 'report_comment_thanks' : 'report_comment_error')),
+      ),
+    );
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────
@@ -737,6 +788,13 @@ class _NewsDetailScreenState extends State<NewsDetailScreen> {
               icon: Icon(Icons.delete_outline_rounded,
                   size: 20, color: HomeV2.textMuted(context)),
               onPressed: () => _confirmDeleteComment(comment['id']),
+            )
+          else if (_canReportComment(comment))
+            IconButton(
+              tooltip: tr('report_comment'),
+              icon: Icon(Icons.flag_outlined,
+                  size: 20, color: HomeV2.textMuted(context)),
+              onPressed: () => _reportComment(comment['id']),
             ),
         ],
       ),
@@ -795,6 +853,75 @@ class _NewsDetailScreenState extends State<NewsDetailScreen> {
               ),
             ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dialóg nahlásenia komentára. Vracia dôvod (prázdny reťazec = bez dôvodu),
+/// `null` = zrušené. Vlastný StatefulWidget, aby controller žil s dialógom.
+class _ReportCommentDialog extends StatefulWidget {
+  const _ReportCommentDialog();
+
+  @override
+  State<_ReportCommentDialog> createState() => _ReportCommentDialogState();
+}
+
+class _ReportCommentDialogState extends State<_ReportCommentDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: HomeV2.card(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(HomeV2.radius),
+      ),
+      title: Text(tr('report_comment_title')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('report_comment_message')),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _reason,
+            maxLength: 500,
+            maxLines: 3,
+            minLines: 1,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              hintText: tr('report_comment_reason_hint'),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(
+            tr('cancel'),
+            style: TextStyle(color: HomeV2.textMuted(context)),
+          ),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: HomeV2.primary,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.full),
+            ),
+          ),
+          onPressed: () => Navigator.pop(context, _reason.text.trim()),
+          child: Text(tr('report_comment_send')),
         ),
       ],
     );

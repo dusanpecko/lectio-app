@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:math';
@@ -38,6 +39,20 @@ class AppActivityService {
   /// a hodnotenie (11.2.4: „po 7 rôznych dňoch používania“).
   static const _kDaysCount = 'app_activity_days_count';
   static const _kDaysCountLastDay = 'app_activity_days_count_last_day';
+
+  /// Počet otvorení appky (11.4.1, karta „Sledujte nás“ sa po zatvorení vráti
+  /// po 10 otvoreniach). Otvorenie = štart alebo návrat do popredia po aspoň
+  /// [sessionGap] na pozadí — odskočenie na Facebook z karty, zdieľanie či
+  /// telefonát nie sú nové otvorenie. Ráta sa len skutočné popredie.
+  static const _kOpensCount = 'app_opens_count';
+  static const sessionGap = Duration(minutes: 30);
+
+  /// Aktuálny počet otvorení; mení sa pri každom novom otvorení, aby karty na
+  /// živej obrazovke (úvod ostáva v pamäti) mohli zareagovať aj bez reštartu.
+  final ValueNotifier<int> opens = ValueNotifier<int>(0);
+  bool _openCountedThisProcess = false;
+  bool _waitingForOpenCount = false;
+  DateTime? _backgroundAt;
 
   /// Čas v appke (11.2.5): `{"YYYY-MM-DD": [sekundy v popredí, sekundy
   /// počúvania]}` za posledných [_usageKeepDays] dní. Posiela sa kumulatívne
@@ -84,6 +99,7 @@ class AppActivityService {
 
   /// Appka je v popredí (štart, návrat z pozadia). Opakované volanie nič nemení.
   void onForeground() {
+    unawaited(_countOpen());
     // Štart na pozadí (FCM, widget) nie je pobyt v appke.
     final state = SchedulerBinding.instance.lifecycleState;
     if (state != null && state != AppLifecycleState.resumed) return;
@@ -114,6 +130,7 @@ class AppActivityService {
 
   /// Appka odišla do pozadia / zatvára sa → pripíše čas v popredí a pošle súčty.
   Future<void> onBackground() async {
+    _backgroundAt ??= DateTime.now();
     _closeLectioSegment();
     final since = _foregroundSince;
     _foregroundSince = null;
@@ -223,6 +240,75 @@ class AppActivityService {
     return prefs.getInt(_kDaysCount) ?? 0;
   }
 
+  /// Je tento príchod do popredia nové otvorenie? Prvé v tomto procese
+  /// (štart) áno; návrat len po aspoň [sessionGap] na pozadí. Čisté
+  /// rozhodnutie, testované v test/app_opens_test.dart.
+  @visibleForTesting
+  static bool isNewOpen({
+    required bool countedThisProcess,
+    required DateTime? backgroundAt,
+    required DateTime now,
+  }) =>
+      !countedThisProcess ||
+      (backgroundAt != null && now.difference(backgroundAt) >= sessionGap);
+
+  /// Počet otvorení od inštalácie verzie 11.4.1 (stav aj v [opens]).
+  Future<int> opensCount() async {
+    final prefs = await SharedPreferences.getInstance();
+    final n = prefs.getInt(_kOpensCount) ?? 0;
+    if (n > opens.value) opens.value = n;
+    return n;
+  }
+
+  /// Otvorenia v danom kalendárnom roku (podklad pre osobný ročný prehľad;
+  /// zostáva len v telefóne, na server sa neposiela).
+  Future<int> opensInYear(int year) async {
+    final prefs = await SharedPreferences.getInstance();
+    return _readOpensByYear(prefs)['$year'] ?? 0;
+  }
+
+  static const _kOpensByYear = 'app_opens_by_year';
+
+  Map<String, int> _readOpensByYear(SharedPreferences prefs) {
+    try {
+      final raw = prefs.getString(_kOpensByYear);
+      if (raw == null) return {};
+      return (jsonDecode(raw) as Map<String, dynamic>)
+          .map((k, v) => MapEntry(k, (v as num).toInt()));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> _countOpen() async {
+    // Štart na pozadí (push na Androide) nie je otvorenie → počkať na popredie.
+    if (!ForegroundGate.isForeground) {
+      if (_waitingForOpenCount) return;
+      _waitingForOpenCount = true;
+      ForegroundGate.whenForeground(_countOpen).whenComplete(
+        () => _waitingForOpenCount = false,
+      );
+      return;
+    }
+    final now = DateTime.now();
+    final isNew = isNewOpen(
+      countedThisProcess: _openCountedThisProcess,
+      backgroundAt: _backgroundAt,
+      now: now,
+    );
+    _backgroundAt = null;
+    if (!isNew) return;
+    // Pred prvým await — súbežné volania (štart + resumed) nezarátajú dvakrát.
+    _openCountedThisProcess = true;
+    final prefs = await SharedPreferences.getInstance();
+    final total = (prefs.getInt(_kOpensCount) ?? 0) + 1;
+    final byYear = _readOpensByYear(prefs);
+    byYear['${now.year}'] = (byYear['${now.year}'] ?? 0) + 1;
+    await prefs.setInt(_kOpensCount, total);
+    await prefs.setString(_kOpensByYear, jsonEncode(byYear));
+    opens.value = total;
+  }
+
   /// Zavolať pri štarte a pri každom návrate do popredia. Idempotentné:
   /// druhé volanie v ten istý lokálny deň nič neposiela — okrem [usageFlush]
   /// (odoslanie času v appke, volá [flushUsage]).
@@ -258,11 +344,7 @@ class AppActivityService {
         if (authedToday || !hasSessionNow) return;
       }
 
-      var deviceId = prefs.getString(_kDeviceId);
-      if (deviceId == null || deviceId.isEmpty) {
-        deviceId = _uuidV4();
-        await prefs.setString(_kDeviceId, deviceId);
-      }
+      final deviceId = await this.deviceId();
 
       String? appVersion;
       try {
@@ -341,6 +423,19 @@ class AppActivityService {
   }
 
   /// RFC 4122 v4 bez závislosti na balíku uuid.
+  /// Náhodný identifikátor inštalácie (UUID v4, len v tomto zariadení).
+  /// Nie je to token upozornení ani nič z hardvéru — po preinštalovaní vznikne
+  /// nový. Používa ho štatistika používania a schránka správ (Inbox).
+  Future<String> deviceId() async {
+    final prefs = await SharedPreferences.getInstance();
+    var id = prefs.getString(_kDeviceId);
+    if (id == null || id.isEmpty) {
+      id = _uuidV4();
+      await prefs.setString(_kDeviceId, id);
+    }
+    return id;
+  }
+
   static String _uuidV4() {
     final r = Random.secure();
     final b = List<int>.generate(16, (_) => r.nextInt(256));

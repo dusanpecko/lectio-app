@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../shared/app_spacing.dart';
 import 'home_v2_tokens.dart';
+import '../../shared/app_clock.dart';
 
 /// Horizontálny výber dňa pre Lectio — zaoblené štvorcové karty (nie kruhy).
 /// Aktívny deň fialový, ostatné svetlé.
@@ -36,7 +37,7 @@ class LectioDateSelector extends StatelessWidget {
     // dneška) — pre všetkých vrátane admina. Výber dňa lištu NEposúva; dnešok
     // ostáva kotvou aj po návrate z Lectia. Zvýraznený je vybraný deň, ak padne
     // do okna (inak nie je zvýraznené nič — vzdialené dni rieši kalendár).
-    final now = DateTime.now();
+    final now = AppClock.now();
     final today = DateTime(now.year, now.month, now.day);
     final start = today.subtract(Duration(days: daysBack));
     final total = daysBack + daysForward + 1;

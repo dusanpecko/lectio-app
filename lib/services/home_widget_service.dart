@@ -5,6 +5,7 @@ import 'package:home_widget/home_widget.dart';
 import '../controllers/notification_controller.dart';
 import '../screens/lectio_screen.dart';
 import '../utils/app_logger.dart';
+import '../shared/app_clock.dart';
 
 /// Most medzi appkou a domovským widgetom „Actio" (iOS WidgetKit + Android
 /// AppWidget). Appka zapíše dnešné actio do zdieľaného úložiska a požiada o
@@ -145,7 +146,7 @@ class HomeWidgetService {
     }
     nav.pushAndRemoveUntil(
       MaterialPageRoute(
-        builder: (_) => LectioScreen(selectedDate: DateTime.now()),
+        builder: (_) => LectioScreen(selectedDate: AppClock.now()),
         settings: const RouteSettings(name: _lectioRoute),
       ),
       (route) => route.isFirst,

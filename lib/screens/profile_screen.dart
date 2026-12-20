@@ -1042,55 +1042,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _isSaving = true);
 
     try {
-      // Načítaj všetky užívateľské dáta
-      final userData = await supabase
-          .from('users')
-          .select('*')
-          .eq('id', user.id)
-          .maybeSingle();
+      // Úplný export zostavuje server (/api/user/export) — rovnaký pre web aj
+      // appku: profil, poznámky, úmysly, komentáre, dary, objednávky, prihlášky…
+      // Predtým appka skladala len profil + poznámky + notifikácie.
+      final session = supabase.auth.currentSession;
+      if (session == null) {
+        throw Exception('No active session');
+      }
+      final backendUrl =
+          dotenv.env['NEXT_PUBLIC_BACKEND_URL'] ?? 'https://www.lectio.one';
+      final response = await http
+          .get(
+            Uri.parse('$backendUrl/api/user/export'),
+            headers: {'Authorization': 'Bearer ${session.accessToken}'},
+          )
+          .timeout(const Duration(seconds: 60));
+      if (response.statusCode != 200) {
+        throw Exception('HTTP ${response.statusCode}');
+      }
 
-      // Načítaj poznámky používateľa
-      final notes = await supabase
-          .from('notes')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('created_at', ascending: false);
-
-      // Načítaj preferencie notifikácií
-      final notificationPrefs = await supabase
-          .from('user_notification_preferences')
-          .select('*, notification_topics(*)')
-          .eq('user_id', user.id);
-
-      // Vytvor kompletný export
-      final exportData = {
-        'export_date': DateTime.now().toIso8601String(),
-        'user_info': {
-          'id': user.id,
-          'email': user.email,
-          'full_name': userData?['full_name'],
-          'role': userData?['role'],
-          'created_at': userData?['created_at'],
-          'avatar_url': userData?['avatar_url'],
-        },
-        'notes': notes,
-        'notification_preferences': notificationPrefs,
-        'metadata': {
-          'app': 'Lectio Divina',
-          'version': '1.0',
-          'format': 'JSON',
-        },
-      };
-
-      // Konvertuj na JSON string
-      final jsonString = const JsonEncoder.withIndent('  ').convert(exportData);
+      // Pekne odsadený JSON (server ho môže poslať aj kompaktne).
+      final jsonString = const JsonEncoder.withIndent('  ')
+          .convert(jsonDecode(utf8.decode(response.bodyBytes)));
 
       // Ulož do dočasného súboru
       final directory = await getTemporaryDirectory();
       final timestamp = DateFormat(
         'yyyy-MM-dd_HH-mm-ss',
       ).format(DateTime.now());
-      final fileName = 'lectio_divina_export_$timestamp.json';
+      final fileName = 'lectio_one_export_$timestamp.json';
       final file = File('${directory.path}/$fileName');
       await file.writeAsString(jsonString);
 
@@ -1197,6 +1177,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       if (response.statusCode != 200 && response.statusCode != 207) {
         final errorData = jsonDecode(response.body);
+        // Aktívne opakované predplatné: účet sa nezmaže, kým ho používateľ
+        // nezruší (rozhodnutie 19. 12. 2026). Vlastná, preložená správa.
+        if (response.statusCode == 409 &&
+            errorData is Map &&
+            errorData['code'] == 'active_subscription') {
+          if (mounted) {
+            setState(() => _isSaving = false);
+            await showDialog<void>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text('profile.delete.active_subscription_title'.tr()),
+                content: Text('profile.delete.active_subscription_message'.tr()),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: Text('profile.delete.active_subscription_ok'.tr()),
+                  ),
+                ],
+              ),
+            );
+          }
+          return;
+        }
         throw Exception(errorData['error'] ?? 'Failed to delete account');
       }
 

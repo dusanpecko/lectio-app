@@ -1,4 +1,9 @@
+import 'app_clock.dart';
+
 /// Konfigurácia dátumových limitov pre Lectio Divina
+///
+/// Limity sa rátajú od [AppClock.now] — pri snímkach (`SCREENSHOT_DATE`)
+/// okolo zvoleného dňa.
 ///
 /// Tieto hodnoty je jednoduché upraviť podľa dostupnosti dát.
 /// Po nahratí všetkých dát stačí zmeniť tieto konštanty.
@@ -43,16 +48,16 @@ class DateLimitsConfig {
       return DateTime(2020); // Bez limitov - veľký rozsah
     }
     final back = isSupporter ? supporterDaysBack : daysBack;
-    return DateTime.now().subtract(Duration(days: back));
+    return AppClock.now().subtract(Duration(days: back));
   }
 
   /// Vráti maximálny povolený dátum
   static DateTime getMaxDate({bool isSupporter = false}) {
     if (!limitsEnabled) {
-      return DateTime.now().add(const Duration(days: 365)); // Bez limitov
+      return AppClock.now().add(const Duration(days: 365)); // Bez limitov
     }
     final forward = isSupporter ? supporterDaysForward : daysForward;
-    return DateTime.now().add(Duration(days: forward));
+    return AppClock.now().add(Duration(days: forward));
   }
 
   /// Skontroluje či je dátum v povolenom rozsahu

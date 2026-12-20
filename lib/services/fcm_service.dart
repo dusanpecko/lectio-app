@@ -128,6 +128,9 @@ class FcmService {
   // Current FCM token
   String? _currentToken;
 
+  // Či sa token počas tohto behu appky podarilo zaregistrovať (len po povolení).
+  bool _registeredThisRun = false;
+
   // API service instance
   final NotificationAPI _api = NotificationAPI.instance;
 
@@ -321,8 +324,30 @@ class FcmService {
     });
   }
 
+  /// Smie sa token posielať na server? Len keď používateľ upozornenia povolil
+  /// (Dušanovo rozhodnutie 19. 12. 2026: bez povolenia token nikam
+  /// neposielame). Android < 13 hlási povolenie automaticky ako udelené.
+  Future<bool> _notificationsPermitted() async {
+    try {
+      if (Platform.isAndroid) {
+        return (await Permission.notification.status).isGranted;
+      }
+      final s = await FirebaseMessaging.instance.getNotificationSettings();
+      return s.authorizationStatus == AuthorizationStatus.authorized ||
+          s.authorizationStatus == AuthorizationStatus.provisional;
+    } catch (e) {
+      _logger.w('Notification permission check failed: $e');
+      return false;
+    }
+  }
+
   Future<void> _register(String appLangCode) async {
     try {
+      if (!await _notificationsPermitted()) {
+        _logger.i('FCM: upozornenia nie sú povolené — token neregistrujem');
+        return;
+      }
+
       final m = FirebaseMessaging.instance;
 
       // Pre iOS, počkáme na APNS token ak ešte nie je dostupný
@@ -439,6 +464,7 @@ class FcmService {
           .timeout(const Duration(seconds: 15));
 
       if (res.statusCode == 200) {
+        _registeredThisRun = true;
         _logger.i('✅ Token registered (${session != null ? 'authed' : 'anon'})');
       } else {
         _logger.w('⚠️ fcm-token endpoint ${res.statusCode}: ${res.body}');
@@ -452,6 +478,7 @@ class FcmService {
   Future<void> onLanguageChanged(String oldAppLang, String newAppLang) async {
     try {
       _logger.i('Language changed from $oldAppLang to $newAppLang');
+      if (!await _notificationsPermitted()) return;
       final m = FirebaseMessaging.instance;
       final newCode = _toLocaleCode(newAppLang);
 
@@ -600,10 +627,15 @@ class FcmService {
           sound: true,
         );
         _trackPermissionResult(_authStatusName(settings.authorizationStatus));
-        return settings.authorizationStatus == AuthorizationStatus.authorized;
+        final granted =
+            settings.authorizationStatus == AuthorizationStatus.authorized;
+        // Token sa na server posiela až po povolení (iOS: aj APNs až teraz).
+        if (granted) await refreshRegistration();
+        return granted;
       } else if (Platform.isAndroid) {
         final result = await Permission.notification.request();
         _trackPermissionResult(result.isGranted ? 'granted' : 'denied');
+        if (result.isGranted) await refreshRegistration();
         return result.isGranted;
       }
       return false;
@@ -674,6 +706,14 @@ class FcmService {
     await _register(_initLang ?? 'sk');
   }
 
+  /// Zaregistruje token, ak sa to počas tohto behu appky ešte nepodarilo —
+  /// napr. používateľ povolil upozornenia v systémových nastaveniach a vrátil
+  /// sa na obrazovku upozornení.
+  Future<void> ensureRegistered() async {
+    if (_registeredThisRun) return;
+    await refreshRegistration();
+  }
+
   /// Nastaví callback pre spracovanie notifikácií
   void setNotificationCallback(Function(RemoteMessage) callback) {
     _onNotificationCallback = callback;
@@ -683,6 +723,7 @@ class FcmService {
   /// [time] je TimeOfDay alebo null (reset na default 08:00)
   Future<bool> updatePreferredLectioTime(TimeOfDay? time) async {
     try {
+      if (!await _notificationsPermitted()) return false;
       final token = _currentToken ?? await getCurrentToken();
       if (token == null) {
         _logger.w('Cannot update preferred lectio time: no FCM token');
@@ -779,6 +820,7 @@ class FcmService {
   }) async {
     if (dailyLectioEnabled == null && announcementsEnabled == null) return true;
     try {
+      if (!await _notificationsPermitted()) return false;
       final token = _currentToken ?? await getCurrentToken();
       if (token == null) {
         _logger.w('Cannot update device flags: no FCM token');

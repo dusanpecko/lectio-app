@@ -2,10 +2,13 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../shared/app_spacing.dart';
+import '../shared/social_channels.dart';
+import '../services/umami_analytics_service.dart';
 import '../widgets/home_v2/home_v2_tokens.dart';
 import '../services/app_share_service.dart';
 import '../widgets/sponsor_sheet.dart';
@@ -158,6 +161,18 @@ class _AboutScreenState extends State<AboutScreen> {
                     'https://lectio.one',
                     () => _launchUrl('https://lectio.one'),
                   ),
+                ],
+              ),
+            ),
+            // Každá sieť je v inom jazyku, sieť v jazyku appky ide prvá
+            // (ako pätka webu). Dušan 20. 12. 2026, 11.4.1.
+            _section(
+              'about.social_title'.tr(),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final c in socialChannelsFor(context.locale.languageCode))
+                    _socialLink(c),
                 ],
               ),
             ),
@@ -641,6 +656,56 @@ class _AboutScreenState extends State<AboutScreen> {
                   height: 1.4,
                   fontWeight: FontWeight.w600,
                   color: HomeV2.iconAccent(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _socialLink(SocialChannel channel) {
+    return InkWell(
+      onTap: () {
+        UmamiAnalyticsService().trackEvent(
+          'follow_us',
+          eventData: {'network': channel.key, 'place': 'about'},
+        );
+        _launchUrl(channel.url);
+      },
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: Row(
+          children: [
+            SvgPicture.asset(
+              channel.asset,
+              width: 20,
+              height: 20,
+              colorFilter: ColorFilter.mode(channel.color, BlendMode.srcIn),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Flexible(
+              child: Text.rich(
+                TextSpan(
+                  text: 'about.social_${channel.key}'.tr(),
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                    color: HomeV2.iconAccent(context),
+                  ),
+                  children: [
+                    TextSpan(
+                      text: '  ${'about.social_lang_${channel.lang}'.tr()}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w400,
+                        color: HomeV2.textMuted(context),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

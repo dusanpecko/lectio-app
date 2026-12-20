@@ -19,7 +19,7 @@ documentation: https://github.com/dusanpecko/lectio-app/wiki
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 11.4.0+6000014
+version: 11.4.1+6000015
 
 environment:
   sdk: ^3.8.0
@@ -134,6 +134,8 @@ flutter:
     - assets/images/
     - assets/icon/
     - assets/video/
+    # Pribalené Google Fonts (sťahovanie za behu je vypnuté v bootstrap.dart)
+    - assets/google_fonts/
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

@@ -102,6 +102,10 @@ class _NotificationSettingsScreenState
         return;
       }
 
+      // Povolenie mohol používateľ zapnúť v systémových nastaveniach — token
+      // sa na server posiela až po povolení, preto ho prípadne doregistrujeme.
+      await _fcmService.ensureRegistered();
+
       await _localNotifications.initialize();
 
       if (forceRefresh) {

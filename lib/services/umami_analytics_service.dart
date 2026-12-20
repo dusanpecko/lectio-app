@@ -86,7 +86,9 @@ class UmamiAnalyticsService {
     } else if (Platform.isIOS) {
       final iosInfo = await deviceInfo.iosInfo;
       osVersion = 'iOS ${iosInfo.systemVersion}';
-      deviceModel = iosInfo.name;
+      // Hardvérový identifikátor (napr. „iPhone14,2“), nikdy `iosInfo.name` —
+      // na iOS 15 je to meno, ktoré zariadeniu dal používateľ (osobný údaj).
+      deviceModel = iosInfo.utsname.machine;
     }
 
     // Construct a User-Agent like string

@@ -38,15 +38,21 @@ abstract final class LectioAudioMode {
     );
   }
 
-  /// Uloží voľbu a pošle ju do Umami. [source] = 'settings' / 'whats_new'.
+  /// Uloží voľbu a pošle ju do Umami. [source] = 'settings' / 'whats_new' /
+  /// 'onboarding'. [track] = false: len uloží (sprievodca posiela konečnú
+  /// voľbu raz, pri odchode zo stránky).
   static Future<void> save({
     String? music,
     String? voice,
     required String source,
+    bool track = true,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     if (music != null) await prefs.setString(prefKey, normalize(music));
-    if (voice != null) await prefs.setString(voicePrefKey, normalizeVoice(voice));
+    if (voice != null) {
+      await prefs.setString(voicePrefKey, normalizeVoice(voice));
+    }
+    if (!track) return;
     UmamiAnalyticsService().trackEvent(
       'lectio_audio_choice',
       eventData: {
@@ -58,11 +64,19 @@ abstract final class LectioAudioMode {
   }
 
   /// Kroky, ktoré majú jednohlasný variant (inak ich číta Hlas 2).
-  static const oneVoiceSteps = {'lectio_audio', 'meditatio_audio', 'contemplatio_audio'};
+  static const oneVoiceSteps = {
+    'lectio_audio',
+    'meditatio_audio',
+    'contemplatio_audio',
+  };
 
   /// URL audia kroku: pri jednom hlase `lectio_audio_1v`, ak existuje, inak
   /// pôvodné pole.
-  static String? stepAudio(Map<String, dynamic> data, String audioField, bool oneVoice) {
+  static String? stepAudio(
+    Map<String, dynamic> data,
+    String audioField,
+    bool oneVoice,
+  ) {
     if (oneVoice && oneVoiceSteps.contains(audioField)) {
       final v = (data['${audioField}_1v'] as String?)?.trim();
       if (v != null && v.isNotEmpty) return v;

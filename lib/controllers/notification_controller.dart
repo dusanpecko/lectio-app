@@ -38,6 +38,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:lectio_divina/utils/app_logger.dart';
 import 'package:lectio_divina/shared/app_spacing.dart';
+import '../shared/app_clock.dart';
 
 class NotificationController {
   // Navigator Key - owned by the controller to avoid circular dependency with main.dart
@@ -210,7 +211,7 @@ class NotificationController {
         final ap = params?['autoplay'];
         final autoplay = ap == true || ap == 'true' || ap == 1;
         targetScreen = LectioScreen(
-          selectedDate: date ?? DateTime.now(),
+          selectedDate: date ?? AppClock.now(),
           autoplay: autoplay,
         );
         break;

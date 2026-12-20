@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:lectio_divina/controllers/notification_controller.dart';
 import 'package:lectio_divina/shared/env_error_app.dart';
 import 'package:provider/provider.dart';
@@ -20,11 +23,35 @@ import 'utils/app_logger.dart';
 
 typedef AppBuilder = Widget Function();
 
+/// Rodiny písma pribalené v assets/google_fonts/ (licencia SIL OFL 1.1).
+/// Pri novej rodine / hrúbke v GoogleFonts.* treba doplniť aj .ttf súbor,
+/// inak sa písmo nenačíta (allowRuntimeFetching = false).
+const _bundledFontFamilies = [
+  'PlayfairDisplay',
+  'CormorantGaramond',
+  'NotoSerifHebrew',
+  'Inter',
+  'Merriweather',
+  'RobotoMono',
+];
+
 Future<void> bootstrap(AppBuilder builder) async {
   final logger = appLogger;
 
   // 1. Core Binding
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Písma sú pribalené v assets/google_fonts/ — nesťahovať ich za behu zo
+  // serverov Google (tie by videli IP adresu zariadenia). Rozhodnutie 19. 12. 2026.
+  GoogleFonts.config.allowRuntimeFetching = false;
+  LicenseRegistry.addLicense(() async* {
+    for (final family in _bundledFontFamilies) {
+      final license = await rootBundle.loadString(
+        'assets/google_fonts/$family-OFL.txt',
+      );
+      yield LicenseEntryWithLineBreaks(['google_fonts ($family)'], license);
+    }
+  });
 
   // 2. Config & Utils
   tz.initializeTimeZones();

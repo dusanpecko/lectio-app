@@ -20,8 +20,9 @@ class CreatorExerciseRegistrationScreen extends StatefulWidget {
 }
 
 // Poradie konfigurovateľných polí (email/meno/priezvisko sú vždy, mimo configu).
+// Dátum narodenia a číslo OP sa od 19. 12. 2026 nezbierajú (ochrana údajov).
 const List<String> _kFields = [
-  'phone', 'birth_date', 'id_card_number', 'street', 'city', 'postal_code',
+  'phone', 'street', 'city', 'postal_code',
   'parish', 'diocese', 'room_type', 'dietary_restrictions', 'notes',
 ];
 
@@ -53,7 +54,7 @@ class _CreatorExerciseRegistrationScreenState extends State<CreatorExerciseRegis
   String _label(String f) {
     switch (f) {
       case 'room_type': return tr('cse_room_type');
-      default: return tr(f); // phone/birth_date/id_card_number/street/city/postal_code/parish/diocese/dietary_restrictions/notes
+      default: return tr(f); // phone/street/city/postal_code/parish/diocese/dietary_restrictions/notes
     }
   }
 
@@ -248,30 +249,6 @@ class _CreatorExerciseRegistrationScreenState extends State<CreatorExerciseRegis
                 .toList(),
             onChanged: (v) => setState(() => _values['room_type'] = v ?? ''),
           ),
-        ),
-      );
-    }
-    // Dátum narodenia → date picker
-    if (f == 'birth_date') {
-      final val = _values['birth_date'] ?? '';
-      return InkWell(
-        onTap: () async {
-          final now = DateTime.now();
-          final picked = await showDatePicker(
-            context: context,
-            initialDate: DateTime(now.year - 30),
-            firstDate: DateTime(1920),
-            lastDate: now,
-          );
-          if (picked != null) {
-            setState(() => _values['birth_date'] =
-                '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}');
-          }
-        },
-        child: InputDecorator(
-          decoration: _dec(label),
-          child: Text(val.isEmpty ? tr('select_date') : val,
-              style: TextStyle(color: val.isEmpty ? HomeV2.textMuted(context) : HomeV2.textDark(context))),
         ),
       );
     }

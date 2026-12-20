@@ -42,6 +42,7 @@ import 'lectio_reader_screen.dart';
 import 'note_detail_screen.dart';
 import '../services/hero_image_service.dart';
 import 'settings_screen.dart';
+import '../shared/app_clock.dart';
 
 /// Prémiový Lectio screen (v2) — popri pôvodnom [LectioScreen].
 /// Hero → podcast → výber biblie → karty krokov (s per-step audiom) → poznámky.
@@ -71,7 +72,7 @@ class _LectioScreenState extends State<LectioScreen> with RouteAware {
   // Obrázok hore — sady podľa obdobia zo servera, inak vstavané (11.3.1).
   late final ImageProvider _heroImage = HeroImageService.instance.pick();
 
-  late DateTime _date = widget.selectedDate ?? DateTime.now();
+  late DateTime _date = widget.selectedDate ?? AppClock.now();
 
   Map<String, dynamic>? _data;
   bool _loading = true;

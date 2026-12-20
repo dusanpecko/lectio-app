@@ -15,8 +15,10 @@ import 'dart:math';
 import '../shared/app_colors.dart';
 import '../shared/app_spacing.dart';
 import '../widgets/home_v2/home_v2_tokens.dart';
+import '../services/lectio_audio_mode.dart';
 import '../services/local_notifications_service.dart';
 import '../services/notification_prompt_service.dart';
+import '../services/umami_analytics_service.dart';
 import '../providers/theme_provider.dart';
 import '../utils/app_logger.dart';
 
@@ -32,7 +34,7 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
-  static const int _totalPages = 6;
+  static const int _totalPages = 7;
 
   @override
   void dispose() {
@@ -49,10 +51,40 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
+  /// Stránka „Vyberte si vzhľad“ (+ hlas lectia v SK).
+  static const int _appearancePage = 1;
+  bool _personalizationTracked = false;
+
   void _onPageChanged(int index) {
+    if (_currentPage == _appearancePage &&
+        index > _appearancePage &&
+        !_personalizationTracked) {
+      _personalizationTracked = true;
+      _trackPersonalization();
+    }
     setState(() {
       _currentPage = index;
     });
+  }
+
+  /// Nová inštalácia: konečný výber vzhľadu a hlasu — raz, pri prvom
+  /// odchode zo stránky dopredu (Dušan 20. 12. 2026: merať aj tých, čo nič
+  /// nezmenili). Umami `onboarding_appearance` {appearance: system = nevybral
+  /// | light | sepia | dark}; v SK aj `lectio_audio_choice` (source onboarding).
+  Future<void> _trackPersonalization() async {
+    final appearance = context.read<ThemeProvider>().appearance;
+    final lang = context.locale.languageCode;
+    UmamiAnalyticsService().trackEvent(
+      'onboarding_appearance',
+      eventData: {'appearance': appearance.name},
+    );
+    if (LectioAudioMode.voiceChoiceAvailable(lang)) {
+      final s = await LectioAudioMode.load();
+      await LectioAudioMode.save(
+        voice: s.oneVoice ? LectioAudioMode.one : LectioAudioMode.duo,
+        source: 'onboarding',
+      );
+    }
   }
 
   @override
@@ -66,38 +98,39 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
       ),
       child: Scaffold(
-      backgroundColor: HomeV2.background(context),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Skip button (nie na poslednom slide)
-            _buildSkipButton(isDark),
+        backgroundColor: HomeV2.background(context),
+        body: SafeArea(
+          child: Column(
+            children: [
+              // Skip button (nie na poslednom slide)
+              _buildSkipButton(isDark),
 
-            // Pages
-            Expanded(
-              child: PageView(
-                controller: _pageController,
-                onPageChanged: _onPageChanged,
-                children: [
-                  _LanguageSlide(isDark: isDark, onNext: _nextPage),
-                  _Slide1(isDark: isDark),
-                  _Slide2(isDark: isDark),
-                  _Slide3(isDark: isDark),
-                  _Slide4(isDark: isDark, onLater: _nextPage),
-                  _Slide5(isDark: isDark, onComplete: widget.onComplete),
-                ],
+              // Pages
+              Expanded(
+                child: PageView(
+                  controller: _pageController,
+                  onPageChanged: _onPageChanged,
+                  children: [
+                    _LanguageSlide(isDark: isDark, onNext: _nextPage),
+                    _AppearanceSlide(isDark: isDark),
+                    _Slide1(isDark: isDark),
+                    _Slide2(isDark: isDark),
+                    _Slide3(isDark: isDark),
+                    _Slide4(isDark: isDark, onLater: _nextPage),
+                    _Slide5(isDark: isDark, onComplete: widget.onComplete),
+                  ],
+                ),
               ),
-            ),
 
-            // Dots + Next button (nie na slide 5)
-            if (_currentPage < _totalPages - 1) ...[
-              _buildDots(isDark),
-              _buildNextButton(isDark),
-            ] else
-              const SizedBox(height: AppSpacing.xxl),
-          ],
+              // Dots + Next button (nie na slide 5)
+              if (_currentPage < _totalPages - 1) ...[
+                _buildDots(isDark),
+                _buildNextButton(isDark),
+              ] else
+                const SizedBox(height: AppSpacing.xxl),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -496,6 +529,446 @@ class _LanguageSlideState extends State<_LanguageSlide> {
 }
 
 // ═══════════════════════════════════════════════════════════════════
+// Appearance Slide: svetlá / sépia / tmavá (Dušan 20. 12. 2026, 11.4.1)
+// ═══════════════════════════════════════════════════════════════════
+
+/// Výber vzhľadu hneď po jazyku. Ťuknutie vzhľad hneď zapne (zvyšok
+/// sprievodcu už beží v ňom). Kto nevyberie nič, ostáva „podľa telefónu“
+/// (predvolené); zmeniť sa dá v Nastaveniach, vrátane „Systémová“.
+class _AppearanceSlide extends StatelessWidget {
+  final bool isDark;
+  const _AppearanceSlide({required this.isDark});
+
+  static const _options = [
+    _AppearanceOption(
+      appearance: AppAppearance.light,
+      labelKey: 'settings_screen.theme.light',
+      icon: Icons.light_mode_rounded,
+      background: Color(0xFFF5F2FF),
+      card: Colors.white,
+      title: Color(0xFF2B2540),
+      line: Color(0xFFB9B4CC),
+      accent: Color(0xFF4A5085),
+    ),
+    _AppearanceOption(
+      appearance: AppAppearance.sepia,
+      labelKey: 'settings_screen.theme.sepia',
+      icon: Icons.auto_stories_rounded,
+      background: AppColors.sepiaBackground,
+      card: AppColors.sepiaCard,
+      title: AppColors.sepiaCardTitle,
+      line: AppColors.sepiaDivider,
+      accent: Color(0xFF4A5085),
+    ),
+    _AppearanceOption(
+      appearance: AppAppearance.dark,
+      labelKey: 'settings_screen.theme.dark',
+      icon: Icons.dark_mode_rounded,
+      background: AppColors.darkBackground,
+      card: AppColors.darkCard,
+      title: Colors.white,
+      line: Color(0x52FFFFFF),
+      accent: Color(0xFF6B73A8),
+    ),
+  ];
+
+  /// Umami až pri odchode zo stránky (`_trackPersonalization`) — konečná voľba.
+  Future<void> _select(BuildContext context, AppAppearance a) async {
+    HapticFeedback.selectionClick();
+    await context.read<ThemeProvider>().setAppearance(a);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = context.watch<ThemeProvider>().appearance;
+    final isTablet = MediaQuery.of(context).size.width >= 600;
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: Image.asset(
+            'assets/images/pozadie_slide.png',
+            fit: BoxFit.cover,
+            opacity: AlwaysStoppedAnimation(isDark ? 0.15 : 0.25),
+          ),
+        ),
+        SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: isTablet ? 48 : 24,
+            vertical: AppSpacing.lg,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                children: [
+                  const SizedBox(height: AppSpacing.xxxl),
+                  Icon(
+                    Icons.palette_outlined,
+                    size: isTablet ? 72 : 56,
+                    color: HomeV2.iconAccent(context),
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  Text(
+                    tr('onboarding.appearance_title'),
+                    textAlign: TextAlign.center,
+                    style: HomeV2.serifTitle(
+                      context,
+                      size: isTablet ? 30 : 25,
+                      height: 1.15,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    tr('onboarding.appearance_subtitle'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: isTablet ? 16 : 14,
+                      height: 1.45,
+                      color: isDark
+                          ? AppColors.darkTextSecondary
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xxl),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var i = 0; i < _options.length; i++) ...[
+                        if (i > 0) const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: _AppearanceTile(
+                            option: _options[i],
+                            selected: selected == _options[i].appearance,
+                            isDark: isDark,
+                            previewHeight: isTablet ? 220 : 150,
+                            onTap: () =>
+                                _select(context, _options[i].appearance),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  // Hlas lectia — len SK (jednohlas sa generuje len po
+                  // slovensky); Dušan 20. 12. 2026: bez ďalšej stránky.
+                  if (LectioAudioMode.voiceChoiceAvailable(
+                    context.locale.languageCode,
+                  )) ...[
+                    const SizedBox(height: AppSpacing.xxl),
+                    _VoicePicker(isDark: isDark),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Jeden alebo dva hlasy lectia v sprievodcovi (SK). Default = dva hlasy;
+/// uloží sa len po ťuknutí → Umami `lectio_audio_choice` (source onboarding).
+class _VoicePicker extends StatefulWidget {
+  final bool isDark;
+  const _VoicePicker({required this.isDark});
+
+  @override
+  State<_VoicePicker> createState() => _VoicePickerState();
+}
+
+class _VoicePickerState extends State<_VoicePicker> {
+  String _voice = LectioAudioMode.duo;
+
+  @override
+  void initState() {
+    super.initState();
+    LectioAudioMode.load().then((s) {
+      if (mounted) {
+        setState(
+          () => _voice = s.oneVoice ? LectioAudioMode.one : LectioAudioMode.duo,
+        );
+      }
+    });
+  }
+
+  Future<void> _select(String v) async {
+    HapticFeedback.selectionClick();
+    setState(() => _voice = v);
+    // Umami až pri odchode zo stránky (_trackPersonalization) — konečná voľba.
+    await LectioAudioMode.save(voice: v, source: 'onboarding', track: false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = widget.isDark
+        ? AppColors.darkTextSecondary
+        : AppColors.textSecondary;
+
+    Widget option(String v, IconData icon, String labelKey, String descKey) {
+      final selected = _voice == v;
+      final accent = HomeV2.iconAccent(context);
+      return Expanded(
+        child: Semantics(
+          selected: selected,
+          button: true,
+          child: Material(
+            color: selected
+                ? accent.withValues(alpha: 0.12)
+                : HomeV2.card(context).withValues(alpha: 0.7),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              side: BorderSide(
+                color: selected ? accent : muted.withValues(alpha: 0.3),
+                width: selected ? 1.5 : 1,
+              ),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              onTap: () => _select(v),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  children: [
+                    Icon(icon, size: 24, color: selected ? accent : muted),
+                    const SizedBox(height: 6),
+                    Text(
+                      tr(labelKey),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: HomeV2.textDark(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      tr(descKey),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.35,
+                        color: muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Text(
+          tr('onboarding_update.feat_voices_title'),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: HomeV2.textDark(context),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            option(
+              LectioAudioMode.duo,
+              Icons.people_alt_rounded,
+              'settings_screen.lectio_audio.voice_duo',
+              'settings_screen.lectio_audio.voice_duo_desc',
+            ),
+            const SizedBox(width: AppSpacing.md),
+            option(
+              LectioAudioMode.one,
+              Icons.record_voice_over_rounded,
+              'settings_screen.lectio_audio.voice_one',
+              'settings_screen.lectio_audio.voice_one_desc',
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _AppearanceOption {
+  final AppAppearance appearance;
+  final String labelKey;
+  final IconData icon;
+  final Color background;
+  final Color card;
+  final Color title;
+  final Color line;
+  final Color accent;
+
+  const _AppearanceOption({
+    required this.appearance,
+    required this.labelKey,
+    required this.icon,
+    required this.background,
+    required this.card,
+    required this.title,
+    required this.line,
+    required this.accent,
+  });
+}
+
+/// Náhľad obrazovky v danom vzhľade (pozadie, karta s „textom“) + názov.
+class _AppearanceTile extends StatelessWidget {
+  final _AppearanceOption option;
+  final bool selected;
+  final bool isDark;
+  final double previewHeight;
+  final VoidCallback onTap;
+
+  const _AppearanceTile({
+    required this.option,
+    required this.selected,
+    required this.isDark,
+    required this.previewHeight,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final o = option;
+    // V tmavom režime svetlejšia fialová — tmavá by na pozadí zanikla.
+    final accent = HomeV2.iconAccent(context);
+    final labelColor = selected
+        ? accent
+        : (isDark ? AppColors.darkText : AppColors.text);
+
+    Widget bar(double widthFactor, Color color, {double height = 5}) =>
+        FractionallySizedBox(
+          alignment: Alignment.centerLeft,
+          widthFactor: widthFactor,
+          child: Container(
+            height: height,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(height),
+            ),
+          ),
+        );
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: tr(o.labelKey),
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: ExcludeSemantics(
+          child: Column(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                height: previewHeight,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: o.background,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: selected
+                        ? accent
+                        : (isDark ? Colors.white24 : Colors.black12),
+                    width: selected ? 2.5 : 1,
+                  ),
+                  boxShadow: selected
+                      ? [
+                          BoxShadow(
+                            color: accent.withValues(alpha: 0.25),
+                            blurRadius: 14,
+                            offset: const Offset(0, 6),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    bar(0.55, o.title, height: 7),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: o.card,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            bar(0.7, o.title, height: 6),
+                            const SizedBox(height: 8),
+                            bar(1, o.line),
+                            const SizedBox(height: 5),
+                            bar(0.9, o.line),
+                            const SizedBox(height: 5),
+                            bar(0.95, o.line),
+                            const SizedBox(height: 5),
+                            bar(0.6, o.line),
+                            const Spacer(),
+                            Container(
+                              width: 34,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: o.accent,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    selected ? Icons.check_circle_rounded : o.icon,
+                    size: 18,
+                    color: selected
+                        ? accent
+                        : (isDark
+                              ? AppColors.darkTextSecondary
+                              : AppColors.textSecondary),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      tr(o.labelKey),
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: labelColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
 // Slide 1: Introduction (Hero slide)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -726,7 +1199,6 @@ class _Slide2State extends State<_Slide2> {
       ),
     );
   }
-
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -1022,7 +1494,8 @@ class _Slide4State extends State<_Slide4> {
       final pending = await NotificationPromptService.instance.pendingTime();
       if (mounted) {
         setState(() {
-          _isEnabled = pending != null || (settings['prayer_reminder_enabled'] ?? false);
+          _isEnabled =
+              pending != null || (settings['prayer_reminder_enabled'] ?? false);
           _selectedTime =
               pending ??
               settings['prayer_reminder_time'] ??

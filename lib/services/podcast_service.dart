@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/podcast_episode.dart';
 import '../utils/app_logger.dart';
+import '../shared/app_clock.dart';
 
 /// Čítanie podcast epizód z tabuľky `podcast_episodes`.
 ///
@@ -42,7 +43,7 @@ class PodcastService {
   /// Filter zodpovedá verejnému RSS feedu: `status='ready'`
   /// a `publish_date <= dnes`, zoradené od najnovšej.
   Future<PodcastEpisode?> fetchTodaysEpisode(String locale) async {
-    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final today = AppClock.now().toIso8601String().substring(0, 10);
     try {
       final res = await _supabase
           .from('podcast_episodes')

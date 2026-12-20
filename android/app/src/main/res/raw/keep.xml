@@ -5,7 +5,10 @@
   súboru ich shrinkResources v release builde vyhodí a v menu ostanú prázdne
   krúžky (23. 9. 2026). ic_stat_lectio = malá ikona notifikácií, menom z Dartu
   (flutter_local_notifications, audio_service) — 6. 12. 2026.
+  launcher_icon = stará malá ikona notifikácií (≤ 11.3.0). Pripomienky naplánované
+  starou verziou majú jej meno uložené v alarme; 11.4.0 ju vyhodila a alarm po
+  aktualizácii padol v ScheduledNotificationReceiver (no valid small icon), 14. 12. 2026.
 -->
 <resources
     xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_shortcut_lectio,@drawable/ic_shortcut_audio,@drawable/ic_shortcut_intention,@drawable/ic_stat_lectio" />
+    tools:keep="@drawable/ic_shortcut_lectio,@drawable/ic_shortcut_audio,@drawable/ic_shortcut_intention,@drawable/ic_stat_lectio,@mipmap/launcher_icon" />

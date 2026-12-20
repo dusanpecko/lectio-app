@@ -5,6 +5,7 @@ import 'package:quick_actions/quick_actions.dart';
 import '../screens/intention_submit_screen.dart';
 import '../screens/lectio_screen.dart';
 import 'umami_analytics_service.dart';
+import '../shared/app_clock.dart';
 
 /// Rýchle akcie po dlhom stlačení ikony appky (11.2.4) — iOS Quick Actions
 /// a Android App Shortcuts cez jeden balík.
@@ -122,14 +123,14 @@ class QuickActionsService {
     switch (type) {
       case _typeLectio:
         nav.push(MaterialPageRoute(
-          builder: (_) => LectioScreen(selectedDate: DateTime.now()),
+          builder: (_) => LectioScreen(selectedDate: AppClock.now()),
         ));
         break;
       case _typeAudio:
         // Zámer je jasný („Audio“) → prehraj rovno, bez otázky.
         nav.push(MaterialPageRoute(
           builder: (_) => LectioScreen(
-            selectedDate: DateTime.now(),
+            selectedDate: AppClock.now(),
             autoplay: true,
             askBeforeAutoplay: false,
           ),

@@ -45,8 +45,6 @@ class _SpiritualExerciseRegistrationScreenState
   String _firstName = '';
   String _lastName = '';
   String _phone = '';
-  String _birthDate = '';
-  String _idCardNumber = '';
   String _city = '';
   String _street = '';
   String _postalCode = '';
@@ -266,8 +264,6 @@ class _SpiritualExerciseRegistrationScreenState
           'first_name': _firstName,
           'last_name': _lastName,
           'phone': _phone,
-          'birth_date': _birthDate,
-          'id_card_number': _idCardNumber,
           'city': _city,
           'street': _street,
           'postal_code': _postalCode,
@@ -404,38 +400,6 @@ class _SpiritualExerciseRegistrationScreenState
         ],
       ),
     );
-  }
-
-  Future<void> _selectBirthDate() async {
-    final now = DateTime.now();
-    final initialDate = _birthDate.isNotEmpty
-        ? DateTime.tryParse(_birthDate) ?? DateTime(now.year - 30)
-        : DateTime(now.year - 30);
-
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initialDate,
-      firstDate: DateTime(1920),
-      lastDate: DateTime(now.year - 18),
-      locale: context.locale,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(context).colorScheme.copyWith(
-              primary: AppColors.primary,
-              onPrimary: Colors.white,
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-
-    if (picked != null) {
-      setState(() {
-        _birthDate = picked.toIso8601String().substring(0, 10);
-      });
-    }
   }
 
   SpiritualExercisePricing? get _selectedPricing {
@@ -588,33 +552,6 @@ class _SpiritualExerciseRegistrationScreenState
                 if (!_validatePhone(v!)) return tr('invalid_phone');
                 return null;
               },
-            ),
-
-            const SizedBox(height: AppSpacing.xxl),
-
-            // Section: Personal Information
-            _buildSectionHeader(
-              icon: Icons.badge,
-              title: tr('registration_personal_info'),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Birth date picker
-            _buildDateField(
-              label: tr('birth_date'),
-              value: _birthDate,
-              required: true,
-              onTap: _selectBirthDate,
-            ),
-
-            _buildTextField(
-              label: tr('id_card_number'),
-              value: _idCardNumber,
-              required: true,
-              hintText: 'AA123456',
-              onChanged: (v) => setState(() => _idCardNumber = v),
-              validator: (v) =>
-                  v?.isEmpty == true ? tr('field_required') : null,
             ),
 
             const SizedBox(height: AppSpacing.xxl),
@@ -957,73 +894,6 @@ class _SpiritualExerciseRegistrationScreenState
             ),
             onChanged: onChanged,
             validator: validator,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDateField({
-    required String label,
-    required String value,
-    bool required = false,
-    required VoidCallback onTap,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.adaptiveCardTitle(context),
-                ),
-              ),
-              if (required)
-                const Text(' *', style: TextStyle(color: Colors.red)),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: 14,
-              ),
-              decoration: BoxDecoration(
-                color: HomeV2.card(context),
-                border:
-                    Border.all(color: HomeV2.primary.withValues(alpha: 0.15)),
-                borderRadius: BorderRadius.circular(HomeV2.radiusSm),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      value.isNotEmpty
-                          ? DateFormat(
-                              'd. MMMM yyyy',
-                              context.locale.languageCode,
-                            ).format(DateTime.parse(value))
-                          : tr('select_date'),
-                      style: TextStyle(
-                        color: value.isNotEmpty
-                            ? HomeV2.textDark(context)
-                            : HomeV2.textMuted(context),
-                      ),
-                    ),
-                  ),
-                  Icon(Icons.calendar_today_rounded,
-                      size: 20, color: HomeV2.iconAccent(context)),
-                ],
-              ),
-            ),
           ),
         ],
       ),

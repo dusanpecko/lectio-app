@@ -4,7 +4,11 @@ import 'package:flutter/services.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:flutter_svg/flutter_svg.dart';
+
 import '../services/lectio_audio_mode.dart';
+import '../shared/social_channels.dart';
+import '../widgets/home_v2/follow_us_card.dart';
 import '../services/umami_analytics_service.dart';
 import '../utils/app_logger.dart';
 import '../widgets/video/whats_new_video_screen.dart';
@@ -44,28 +48,24 @@ class OnboardingUpdateScreen extends StatefulWidget {
 }
 
 class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
-  // Novinky AKTUÁLNEJ verzie (v11.4 — december 2026, pôvodne 11.3.1)
+  // Novinky AKTUÁLNEJ verzie (v11.4.1 — december 2026) + za nimi karta
+  // „Sledujte nás“ podľa jazyka ([socialChannelForLang], FR ju nemá)
   // — pri ďalšom update uprav (staré presuň pod oddeľovač do
   // [_featuresPrev], alebo ich vymeň úplne). Nezabudni zvýšiť
   // `kCurrentOnboardingVersion` v shared/onboarding_version.dart, inak sa obrazovka nikomu neukáže.
   static const _featuresNew = [
+    (icon: Icons.shield_rounded, key: 'privacy'),
+    (icon: Icons.download_rounded, key: 'data_export'),
+  ];
+
+  // Novinky predchádzajúcej verzie (v11.4 — december 2026) — pod oddeľovačom.
+  static const _featuresPrev = [
     (icon: Icons.auto_stories_rounded, key: 'sepia'),
     (icon: Icons.download_for_offline_rounded, key: 'bible_offline'), // len SK
     (icon: Icons.edit_note_rounded, key: 'bible_note'), // len SK
     (icon: Icons.image_rounded, key: 'share_image'),
     (icon: Icons.bookmark_rounded, key: 'reader_bookmark'),
     (icon: Icons.lock_rounded, key: 'confession_guide'),
-  ];
-
-  // Novinky predchádzajúcej verzie (v11.3 — Vianoce 2026) — pod oddeľovačom.
-  static const _featuresPrev = [
-    (icon: Icons.menu_book_rounded, key: 'bible'), // len SK
-    (icon: Icons.headphones_rounded, key: 'bible_audio'), // len SK
-    (
-      icon: Icons.explore_rounded,
-      key: 'potulky',
-    ), // len SK — ukážkový deň Abrahám
-    (icon: Icons.play_circle_rounded, key: 'audio_fix'),
   ];
 
   /// 11.3: voľba hlasu lectia (len SK — jednohlas sa generuje len po slovensky).
@@ -303,7 +303,7 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
                               },
                             ),
 
-                          // Novinky aktuálnej verzie (v11.3)
+                          // Novinky aktuálnej verzie (v11.4.1)
                           ..._featuresNew
                               .where((f) => _showFeature(f.key))
                               .map(
@@ -317,6 +317,30 @@ class _OnboardingUpdateScreenState extends State<OnboardingUpdateScreen> {
                                   ),
                                 ),
                               ),
+
+                          // Sledujte nás — sieť v jazyku appky, ťuknutím sa otvorí
+                          if (socialChannelForLang(context.locale.languageCode)
+                              case final channel?)
+                            _FeatureCard(
+                              icon: Icons.favorite_rounded,
+                              leading: SvgPicture.asset(
+                                channel.asset,
+                                width: 22,
+                                height: 22,
+                                colorFilter: ColorFilter.mode(
+                                  channel.color,
+                                  BlendMode.srcIn,
+                                ),
+                              ),
+                              title: tr('follow_us.card_title_${channel.key}'),
+                              description: tr(
+                                'onboarding_update.feat_follow_desc',
+                              ),
+                              onTap: () => FollowCardRule.follow(
+                                channel,
+                                place: 'whats_new',
+                              ),
+                            ),
 
                           // Oddeľovač — novinky predchádzajúcej verzie
                           _SectionDivider(
@@ -433,61 +457,96 @@ class _FeatureCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String description;
+
+  /// Namiesto [icon] (napr. logo siete pri „Sledujte nás“).
+  final Widget? leading;
+
+  /// Ťuknuteľná karta — vpravo šípka.
+  final VoidCallback? onTap;
   const _FeatureCard({
     required this.icon,
     required this.title,
     required this.description,
+    this.leading,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: HomeV2.card(context),
         borderRadius: BorderRadius.circular(HomeV2.radius),
         boxShadow: HomeV2.softShadowSm(context),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.10),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 22, color: HomeV2.iconAccent(context)),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(HomeV2.radius),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: _content(context),
           ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: HomeV2.textDark(context),
-                  ),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.10),
+            shape: BoxShape.circle,
+          ),
+          child:
+              leading ??
+              Icon(icon, size: 22, color: HomeV2.iconAccent(context)),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: HomeV2.textDark(context),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  description,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.45,
-                    color: HomeV2.textMuted(context),
-                  ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                description,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.45,
+                  color: HomeV2.textMuted(context),
                 ),
-              ],
+              ),
+            ],
+          ),
+        ),
+        if (onTap != null) ...[
+          const SizedBox(width: AppSpacing.sm),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Icon(
+              Icons.arrow_forward_rounded,
+              size: 20,
+              color: HomeV2.iconAccent(context),
             ),
           ),
         ],
-      ),
+      ],
     );
   }
 }

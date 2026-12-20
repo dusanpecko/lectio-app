@@ -117,8 +117,8 @@ class NotificationPromptService {
       _track('accepted', extra: {'hour': result.hour, 'minute': result.minute});
       await prefs.setBool(_kDone, true);
       await prefs.remove(_kPendingTime);
-      // Token sa dá zaregistrovať až teraz (iOS APNs) + čas a zapnutý denný push.
-      await FcmService.instance.refreshRegistration();
+      // Token zaregistroval už requestNotificationPermissions (až po povolení);
+      // tu len čas a zapnutý denný push.
       await FcmService.instance.updatePreferredLectioTime(result);
       await FcmService.instance.setDeviceNotificationFlags(dailyLectioEnabled: true);
 
